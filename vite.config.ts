@@ -9,12 +9,12 @@ export default defineConfig({
 		dts({
 			include: ['src/**/*'],
 			exclude: ['src/**/*.test.ts'],
-			outDir: 'dist/cjs',
+			outDirs: 'dist/cjs',
 		}),
 		dts({
 			include: ['src/**/*'],
 			exclude: ['src/**/*.test.ts'],
-			outDir: 'dist/esm',
+			outDirs: 'dist/esm',
 		}),
 		{
 			name: 'create-package-json',
