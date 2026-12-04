@@ -1,10 +1,15 @@
-import { mkdirSync, writeFileSync } from 'fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { resolve } from 'path';
 import { defineConfig } from 'vite';
 import dts from 'vite-plugin-dts';
 import { configDefaults } from 'vitest/config';
 
+const { version } = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8'));
+
 export default defineConfig({
+	define: {
+		__BOB_CORE_VERSION__: JSON.stringify(version),
+	},
 	plugins: [
 		dts({
 			include: ['src/**/*'],
