@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { stripVTControlCharacters } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
 import { Command } from '@/src/Command.js';
@@ -32,6 +34,16 @@ describe('HelpCommand', () => {
 
 		expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('My CLI'));
 		expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('1.2.3'));
+	});
+
+	it('renders the bob-core version from package.json in the banner', async () => {
+		const { version } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+		const logger = newTestLogger();
+		const help = new HelpCommand({ commandRegistry: newRegistryWith() });
+		await help.run({ ctx: {}, logger, args: [] });
+
+		const banner = stripVTControlCharacters(logger.log.mock.calls[0][0]);
+		expect(banner).toContain(`(core: ${version})`);
 	});
 
 	it('omits commands marked as hidden', async () => {
