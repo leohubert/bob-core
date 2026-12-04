@@ -7,6 +7,7 @@ import { Logger } from '@/src/Logger.js';
 import { StringSimilarity } from '@/src/StringSimilarity.js';
 import { CommandNotFoundError } from '@/src/errors/CommandNotFoundError.js';
 import { isBobCommandClass } from '@/src/lib/helpers.js';
+import { isInteractive } from '@/src/lib/tty.js';
 import { ContextDefinition } from '@/src/lib/types.js';
 import { UX } from '@/src/ux/index.js';
 
@@ -158,6 +159,10 @@ export class CommandRegistry {
 	 * level so it's still distinguishable from "no match" in verbose output.
 	 */
 	private async suggestCommand(command: string): Promise<string | null> {
+		// Nobody to ask: the unknown command stays unknown, which the caller turns into a
+		// `CommandNotFoundError` and a non-zero exit.
+		if (!isInteractive()) return null;
+
 		const availableCommands = this.getAvailableCommands();
 		if (availableCommands.length === 0) return null;
 

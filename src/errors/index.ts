@@ -5,5 +5,6 @@ export * from './InvalidFlag.js';
 export * from './CommandNotFoundError.js';
 export * from './MissingRequiredArgumentValue.js';
 export * from './MissingRequiredFlagValue.js';
+export * from './NonInteractivePromptError.js';
 export * from './TooManyArguments.js';
 export * from './ValidationError.js';

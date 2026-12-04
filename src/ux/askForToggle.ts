@@ -24,5 +24,6 @@ export async function askForToggle(message: string, opts?: AskForToggleOptions):
 				transformer: (value: boolean) => (value ? active : inactive),
 			}),
 		null,
+		message,
 	);
 }

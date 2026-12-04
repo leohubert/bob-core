@@ -52,5 +52,6 @@ export default defineConfig({
 	},
 	test: {
 		exclude: [...configDefaults.exclude, './**/fixtures.test.ts'],
+		setupFiles: ['./vitest.setup.ts'],
 	},
 });

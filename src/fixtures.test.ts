@@ -1,4 +1,4 @@
-import { Mocked, vi } from 'vitest';
+import { Mocked, onTestFinished, vi } from 'vitest';
 
 import { Command } from '@/src/Command.js';
 import { Logger } from '@/src/Logger.js';
@@ -49,4 +49,12 @@ export function argOptsMock(definition: FlagDefinition<any, any>, overrides?: Pa
 		cmd: Command,
 		...overrides,
 	};
+}
+
+/** Runs the rest of the current test as a cron job or CI step would: stdin is not a terminal. */
+export function withoutTerminal() {
+	Object.defineProperty(process.stdin, 'isTTY', { value: undefined, configurable: true });
+	onTestFinished(() => {
+		Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
+	});
 }

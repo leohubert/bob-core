@@ -31,5 +31,6 @@ export async function askForSelect<V = string>(message: string, choices: Array<s
 				loop: opts?.loop,
 			}),
 		null,
+		message,
 	);
 }

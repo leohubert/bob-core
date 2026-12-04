@@ -21,5 +21,6 @@ export async function askForConfirmation(message = 'Do you want to continue?', o
 				transformer: opts?.transformer,
 			}),
 		null,
+		message,
 	);
 }

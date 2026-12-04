@@ -11,15 +11,19 @@ export type AskForListOptions = {
 export async function askForList(message: string, opts?: AskForListOptions): Promise<string[] | null> {
 	const separator = opts?.separator ?? ',';
 
-	return withCancelHandling(async () => {
-		const result = await input({
-			message,
-			default: opts?.default,
-			validate: opts?.validate,
-		});
-		return result
-			.split(separator)
-			.map(s => s.trim())
-			.filter(s => s.length > 0);
-	}, null);
+	return withCancelHandling(
+		async () => {
+			const result = await input({
+				message,
+				default: opts?.default,
+				validate: opts?.validate,
+			});
+			return result
+				.split(separator)
+				.map(s => s.trim())
+				.filter(s => s.length > 0);
+		},
+		null,
+		message,
+	);
 }

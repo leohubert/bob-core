@@ -19,5 +19,6 @@ export async function askForRawList<V = string>(
 				loop: opts?.loop,
 			}),
 		null,
+		message,
 	);
 }

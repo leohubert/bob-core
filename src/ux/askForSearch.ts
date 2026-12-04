@@ -20,5 +20,6 @@ export async function askForSearch<V = string>(message: string, source: SearchSo
 				validate: opts?.validate,
 			}),
 		null,
+		message,
 	);
 }

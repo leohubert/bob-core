@@ -16,5 +16,6 @@ export async function askForPassword(message: string, opts?: AskForPasswordOptio
 				validate: opts?.validate,
 			}),
 		null,
+		message,
 	);
 }

@@ -41,5 +41,6 @@ export async function askForCheckbox<V = string>(
 				shortcuts: opts?.shortcuts,
 			}),
 		null,
+		message,
 	);
 }

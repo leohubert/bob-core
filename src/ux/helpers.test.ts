@@ -1,6 +1,8 @@
 import { ExitPromptError } from '@inquirer/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { NonInteractivePromptError } from '@/src/errors/NonInteractivePromptError.js';
+import { newTestLogger, withoutTerminal } from '@/src/fixtures.test.js';
 import { withCancelHandling } from '@/src/ux/helpers.js';
 
 describe('withCancelHandling', () => {
@@ -23,5 +25,28 @@ describe('withCancelHandling', () => {
 
 	it('should re-throw non-ExitPromptError errors', async () => {
 		await expect(withCancelHandling(() => Promise.reject(new Error('other')), 'fallback')).rejects.toThrow('other');
+	});
+});
+
+describe('withCancelHandling without a terminal', () => {
+	it('fails at once instead of waiting for an answer nobody can give', async () => {
+		withoutTerminal();
+		const prompt = vi.fn(() => new Promise<string>(() => {}));
+
+		await expect(withCancelHandling(prompt, null, 'Replace it?')).rejects.toThrow(NonInteractivePromptError);
+		expect(prompt).not.toHaveBeenCalled();
+	});
+
+	it('names the question it could not ask, and how to avoid it', async () => {
+		withoutTerminal();
+		const error = await withCancelHandling(() => Promise.resolve('never'), null, '\n  Replace it?').catch(e => e);
+		const logger = newTestLogger();
+
+		error.pretty(logger);
+		const output = logger.log.mock.calls.flat().join('\n');
+
+		expect(output).toContain('Replace it?');
+		expect(output).toMatch(/not a terminal/);
+		expect(output).toMatch(/flag/);
 	});
 });

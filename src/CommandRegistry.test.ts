@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Command } from '@/src/Command.js';
 import { CommandRegistry } from '@/src/CommandRegistry.js';
 import { Logger } from '@/src/Logger.js';
+import { withoutTerminal } from '@/src/fixtures.test.js';
 import { Flags } from '@/src/flags/index.js';
 import { ArgsSchema } from '@/src/lib/types.js';
 
@@ -297,6 +298,18 @@ describe('CommandRegistry', () => {
 			(registry as any).ux = { askForSelect, askForConfirmation };
 
 			await expect(registry.runCommand({}, 'totally-unrelated-name')).rejects.toThrow('not found');
+			expect(askForSelect).not.toHaveBeenCalled();
+			expect(askForConfirmation).not.toHaveBeenCalled();
+		});
+
+		it('does not offer a suggestion without a terminal: nobody can answer it', async () => {
+			withoutTerminal();
+			registry.registerCommand(makeCommand('deploy'));
+			const askForSelect = vi.fn();
+			const askForConfirmation = vi.fn();
+			(registry as any).ux = { askForSelect, askForConfirmation };
+
+			await expect(registry.runCommand({}, 'deplog')).rejects.toThrow('not found');
 			expect(askForSelect).not.toHaveBeenCalled();
 			expect(askForConfirmation).not.toHaveBeenCalled();
 		});

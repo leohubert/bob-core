@@ -166,7 +166,7 @@ describe('Cli', () => {
 		it('should return error code for unknown command', async () => {
 			const result = await cli.runCommand('unknown-cmd');
 
-			expect(result).toBe(-1);
+			expect(result).toBe(1);
 			expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('not found'));
 		});
 
