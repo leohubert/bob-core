@@ -185,6 +185,16 @@ protected async preHandle() {
 }
 ```
 
+### Lifecycle hooks
+
+Run code around every command (banner, timing, telemetry, auth): `beforeCommand`, `afterCommand`, `commandNotFound` and `finally`. See [Lifecycle hooks](./docs/advanced.md#lifecycle-hooks).
+
+```typescript
+cli.withHook('beforeCommand', ({ command }) => {
+  if (command.command !== 'login' && !ctx.isAuthenticated) return 1; // non-zero stops the command
+});
+```
+
 ### Shared flags via baseFlags
 
 Override `static baseFlags` in a base class to add flags to every command:
