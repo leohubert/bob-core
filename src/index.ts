@@ -5,6 +5,7 @@ export * from './CommandRegistry.js';
 export * from './CommandSignatureParser.js';
 export * from './CommandWithSignature.js';
 export * from './ExceptionHandler.js';
+export * from './Hooks.js';
 export * from './Logger.js';
 export * from './StringSimilarity.js';
 export * from './contracts/index.js';

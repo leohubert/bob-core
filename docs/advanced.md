@@ -81,6 +81,45 @@ static command = 'db:migrate';
 static group = 'database';
 ```
 
+## Lifecycle hooks
+
+`cli.withHook(event, fn)` runs code around every command, for what concerns all of them: an update banner, timing, telemetry, an auth check, git-style external commands. It is the CLI-wide counterpart of a command's `preHandle`, modelled on oclif's `prerun` / `postrun` / `command_not_found` / `finally` hooks and commander's `preAction` / `postAction`.
+
+| Event | Runs | Receives | May return |
+|---|---|---|---|
+| `beforeCommand` | after the command is resolved (aliases and "did you mean?" included), before its flags are parsed, so before any prompt; for the built-in help too | `{ command, args, ctx }` | a non-zero exit code to stop the command (`afterCommand` is then skipped) |
+| `afterCommand` | after the command returned without throwing | `{ command, args, ctx, exitCode }` | — |
+| `commandNotFound` | when no command or alias has the name, before the "did you mean?" prompt | `{ name, args, ctx }` | an exit code (`0` included) to take over the name; nothing to fall through to the prompt, then `CommandNotFoundError` |
+| `finally` | at the end of every run, whatever happened | `{ command, args, ctx, exitCode, error }` | — |
+
+`command` is the resolved class, so a hook can read its static metadata, fields of your own included. Hooks of one event run in registration order and are awaited one by one. A hook that throws stops the run like a command would: a `BobError` is rendered and exits with 1. A `finally` hook that throws replaces the run's outcome, so keep it safe.
+
+```typescript
+import { Cli, Command } from 'bob-core';
+
+abstract class BaseCommand extends Command<AppContext> {
+  /** Commands that print their own update notice set this. */
+  static hideUpdateBanner = false;
+}
+
+const cli = new Cli<AppContext>({ ctx, name: 'my-cli' })
+  .withHook('beforeCommand', async ({ command }) => {
+    if (!(command as typeof BaseCommand).hideUpdateBanner) await printUpdateBanner();
+  })
+  .withHook('beforeCommand', ({ ctx }) => {
+    if (!ctx.isAuthenticated) throw new NotLoggedInError(); // a BobError: rendered, exit 1
+  })
+  .withHook('commandNotFound', async ({ name, args }) => {
+    // git-style: `my-cli deploy` runs `my-cli-deploy` from the PATH when it exists
+    if (await isOnPath(`my-cli-${name}`)) return await spawnAndWait(`my-cli-${name}`, args);
+  })
+  .withHook('finally', ({ command, exitCode, error }) => {
+    telemetry.track(command?.command ?? 'unknown', { exitCode, failed: error !== undefined });
+  });
+```
+
+`commandRegistry.runCommand` still runs a command without hooks; hooks belong to `Cli.runCommand` (and `runHelpCommand`).
+
 ## Error handling
 
 Subclass `ExceptionHandler` and override `Cli.newExceptionHandler` to customize how thrown errors are mapped to exit codes and messages.

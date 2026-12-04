@@ -1,6 +1,7 @@
 import { Command } from '@/src/Command.js';
 import { CommandRegistry, CommandRegistryOptions, CommandResolver, FileImporter } from '@/src/CommandRegistry.js';
 import { ExceptionHandler } from '@/src/ExceptionHandler.js';
+import { Hook, HookEvent, Hooks } from '@/src/Hooks.js';
 import { Logger } from '@/src/Logger.js';
 import HelpCommand, { HelpCommandOptions } from '@/src/commands/HelpCommand.js';
 import { ContextDefinition } from '@/src/lib/types.js';
@@ -26,6 +27,7 @@ export class Cli<C extends ContextDefinition = ContextDefinition> {
 
 	public readonly commandRegistry: CommandRegistry;
 	private readonly exceptionHandler: ExceptionHandler;
+	private readonly hooks = new Hooks<C>();
 
 	private readonly helpCommand: Command;
 
@@ -70,6 +72,15 @@ export class Cli<C extends ContextDefinition = ContextDefinition> {
 	}
 
 	/**
+	 * Registers a lifecycle hook: `beforeCommand`, `afterCommand`, `commandNotFound` or `finally`
+	 * (see {@link HookEvents}). Hooks of one event run in registration order.
+	 */
+	withHook<E extends HookEvent>(event: E, hook: Hook<E, C>) {
+		this.hooks.add(event, hook);
+		return this;
+	}
+
+	/**
 	 * Registers commands by class, instance, or directory path. String args are
 	 * treated as filesystem paths and walked via the registry's resolver.
 	 */
@@ -86,8 +97,8 @@ export class Cli<C extends ContextDefinition = ContextDefinition> {
 	}
 
 	/**
-	 * Resolves and runs a command. Bob errors are formatted by the
-	 * {@link ExceptionHandler} and yield a non-zero exit code; non-Bob errors
+	 * Resolves and runs a command, with its lifecycle hooks. Bob errors (from the command or a hook)
+	 * are formatted by the {@link ExceptionHandler} and yield a non-zero exit code; non-Bob errors
 	 * propagate so they remain visible in stack traces. Returns the exit code.
 	 */
 	async runCommand(command: string | typeof Command | Command | undefined, ...args: string[]): Promise<number> {
@@ -95,12 +106,44 @@ export class Cli<C extends ContextDefinition = ContextDefinition> {
 			return await this.runHelpCommand();
 		}
 
-		return await this.commandRegistry.runCommand(this.ctx ?? {}, command, ...args).catch(this.exceptionHandler.handle.bind(this.exceptionHandler));
+		const ctx = (this.ctx ?? {}) as C;
+		const run: { command?: typeof Command; exitCode?: number; error?: unknown } = {};
+
+		try {
+			run.exitCode = await this.dispatch(ctx, command, args, run);
+		} catch (e) {
+			run.error = e;
+			// Rethrows anything but a BobError, which still goes through `finally` below.
+			run.exitCode = this.exceptionHandler.handle(e as Error);
+		} finally {
+			await this.hooks.run('finally', { command: run.command, args, ctx, exitCode: run.exitCode, error: run.error });
+		}
+
+		return run.exitCode;
 	}
 
 	/** Convenience entry point that prints help with the registered commands. */
 	async runHelpCommand(): Promise<number> {
 		return await this.runCommand(this.helpCommand);
+	}
+
+	private async dispatch(ctx: C, command: string | typeof Command | Command, args: string[], run: { command?: typeof Command }): Promise<number> {
+		if (typeof command === 'string' && !this.commandRegistry.hasCommand(command)) {
+			// Any number, 0 included, means a hook handled the unknown name.
+			const handled = await this.hooks.run('commandNotFound', { name: command, args, ctx }, (result): result is number => typeof result === 'number');
+			if (handled !== undefined) return handled;
+		}
+
+		const instance = await this.commandRegistry.resolveCommand(command);
+		run.command = instance.constructor as typeof Command;
+
+		const stopped = await this.hooks.run('beforeCommand', { command: run.command, args, ctx });
+		if (stopped !== undefined) return stopped;
+
+		const exitCode = (await instance.run({ ctx, logger: this.logger, args })) ?? 0;
+		await this.hooks.run('afterCommand', { command: run.command, args, ctx, exitCode });
+
+		return exitCode;
 	}
 
 	protected registerCommand(command: typeof Command<C>) {

@@ -22,12 +22,14 @@ Public docs live in `docs/`. The README is the canonical short-form quick start;
 ### Execution flow
 
 ```
-Cli.runCommand → CommandRegistry.runCommand → Command.run
-                                                ↓
-                              CommandParser.init → CommandParser.validate
-                                                ↓
-                                  preHandle? → handle(ctx, parsed)
+Cli.runCommand → [commandNotFound] → CommandRegistry.resolveCommand → [beforeCommand] → Command.run → [afterCommand] → [finally]
+                                                                                            ↓
+                                                                   CommandParser.init → CommandParser.validate
+                                                                                            ↓
+                                                                                preHandle? → handle(ctx, parsed)
 ```
+
+`[…]` are lifecycle hooks registered with `Cli.withHook` (`src/Hooks.ts`). `CommandRegistry.runCommand` (resolve + run) still exists and runs no hooks.
 
 ### Core components
 
@@ -39,6 +41,7 @@ Cli.runCommand → CommandRegistry.runCommand → Command.run
 | `src/CommandParser.ts` | Parses argv via minimist, validates against schemas, type-converts, prompts for missing required values. |
 | `src/CommandWithSignature.ts` | **Deprecated.** Legacy string-signature class (`"cmd {arg} {--opt}"`). Still exported for compat. New code uses `Command`. See `docs/legacy/README.md`. |
 | `src/CommandSignatureParser.ts` | Parses the legacy signature strings into flags/args schemas. |
+| `src/Hooks.ts` | Lifecycle hook types (`HookEvents`) and the `Hooks` runner used by `Cli.withHook`: `beforeCommand`, `afterCommand`, `commandNotFound`, `finally`. |
 | `src/ExceptionHandler.ts` | Maps thrown errors to exit codes / messages. |
 | `src/Logger.ts` | Level-based logger (`log`, `info`, `warn`, `error`, `debug`). Implements `LoggerContract` from `src/contracts/`. |
 | `src/HelpFlag.ts` | Default `--help` flag definition (in `Command.baseFlags`). |

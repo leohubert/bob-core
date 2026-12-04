@@ -123,24 +123,37 @@ export class CommandRegistry {
 		}
 	}
 
-	async runCommand(ctx: ContextDefinition, command: string | typeof Command | Command, ...args: string[]): Promise<number> {
-		let commandInstance: Command;
+	/** Whether a command or an alias has this name. */
+	hasCommand(name: string): boolean {
+		return name in this.commands || name in this.aliases;
+	}
 
+	/**
+	 * Turns a name, alias, class or instance into the command instance to run. An unknown name goes
+	 * through the "did you mean?" prompt, then throws {@link CommandNotFoundError}.
+	 */
+	async resolveCommand(command: string | typeof Command | Command): Promise<Command> {
 		if (typeof command === 'string') {
 			const CommandClass = this.commands[command] ?? this.commands[this.aliases[command]];
 			if (!CommandClass) {
 				const suggestedCommand = await this.suggestCommand(command);
 				if (suggestedCommand) {
-					return await this.runCommand(ctx, suggestedCommand, ...args);
+					return await this.resolveCommand(suggestedCommand);
 				}
 				throw new CommandNotFoundError(command);
 			}
-			commandInstance = new (CommandClass as unknown as new () => Command)();
-		} else if (isBobCommandClass(command)) {
-			commandInstance = new (command as unknown as new () => Command)();
-		} else {
-			commandInstance = command;
+			return new (CommandClass as unknown as new () => Command)();
 		}
+
+		if (isBobCommandClass(command)) {
+			return new (command as unknown as new () => Command)();
+		}
+
+		return command;
+	}
+
+	async runCommand(ctx: ContextDefinition, command: string | typeof Command | Command, ...args: string[]): Promise<number> {
+		const commandInstance = await this.resolveCommand(command);
 
 		return (
 			(await commandInstance.run({

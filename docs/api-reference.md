@@ -35,6 +35,7 @@ interface CliOptions<C> {
 withCommands(...commands: Array<typeof Command<C> | Command<C> | string>): Promise<void>
 withCommandResolver(resolver: CommandResolver): this
 withFileImporter(importer: FileImporter): this
+withHook<E extends HookEvent>(event: E, hook: Hook<E, C>): this
 runCommand(command: string | typeof Command | Command | undefined, ...args: string[]): Promise<number>
 runHelpCommand(): Promise<number>
 ```
@@ -44,6 +45,21 @@ runHelpCommand(): Promise<number>
 ```typescript
 cli.commandRegistry: CommandRegistry
 ```
+
+### Lifecycle hooks
+
+```typescript
+type HookEvent = 'beforeCommand' | 'afterCommand' | 'commandNotFound' | 'finally';
+type Hook<E extends HookEvent, C> = (options: HookOptions<E, C>) => Result | Promise<Result>;
+
+// options                                                              → may return
+beforeCommand:   { command: typeof Command; args: string[]; ctx: C }    → void | number (non-zero stops the command)
+afterCommand:    { command; args; ctx; exitCode: number }               → void
+commandNotFound: { name: string; args; ctx }                            → void | number (any number takes over)
+finally:         { command?: typeof Command; args; ctx; exitCode?: number; error: unknown } → void
+```
+
+See [Lifecycle hooks](./advanced.md#lifecycle-hooks) for when each runs.
 
 ### Protected hooks for subclassing
 
