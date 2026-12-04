@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CommandParser } from '@/src/CommandParser.js';
 import { Args } from '@/src/args/index.js';
@@ -7,6 +7,7 @@ import { InvalidFlag } from '@/src/errors/InvalidFlag.js';
 import { MissingRequiredArgumentValue } from '@/src/errors/MissingRequiredArgumentValue.js';
 import { MissingRequiredFlagValue } from '@/src/errors/MissingRequiredFlagValue.js';
 import { TooManyArguments } from '@/src/errors/TooManyArguments.js';
+import { withoutTerminal } from '@/src/fixtures.test.js';
 import { Flags } from '@/src/flags/index.js';
 import { UX } from '@/src/ux/index.js';
 
@@ -685,6 +686,30 @@ describe('CommandParser', () => {
 
 			expect(result.args.command).toBe('run');
 			expect(result.args.args).toEqual(['arg1', 'arg2']);
+		});
+	});
+
+	describe('Without a terminal', () => {
+		it('reports a missing required flag at once instead of asking for it', async () => {
+			withoutTerminal();
+			const ask = vi.fn(async () => 'prompted-value');
+			const parser = new CommandParser({ ux, flags: { name: Flags.string({ required: true, ask }) }, args: {} });
+
+			await parser.init([]);
+
+			await expect(parser.validate()).rejects.toThrow(MissingRequiredFlagValue);
+			expect(ask).not.toHaveBeenCalled();
+		});
+
+		it('reports a missing required argument at once instead of asking for it', async () => {
+			withoutTerminal();
+			const ask = vi.fn(async () => 'prompted-value');
+			const parser = new CommandParser({ ux, flags: {}, args: { name: Args.string({ required: true, ask }) } });
+
+			await parser.init([]);
+
+			await expect(parser.validate()).rejects.toThrow(MissingRequiredArgumentValue);
+			expect(ask).not.toHaveBeenCalled();
 		});
 	});
 

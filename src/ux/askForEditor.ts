@@ -20,5 +20,6 @@ export async function askForEditor(message: string, opts?: AskForEditorOptions):
 				validate: opts?.validate,
 			}),
 		null,
+		message,
 	);
 }

@@ -20,5 +20,6 @@ export async function askForInput(message: string, opts?: AskForInputOptions): P
 				transformer: opts?.transformer,
 			}),
 		null,
+		message,
 	);
 }

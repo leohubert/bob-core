@@ -12,16 +12,20 @@ export type AskForNumberOptions = {
 };
 
 export async function askForNumber(message: string, opts?: AskForNumberOptions): Promise<number | null> {
-	return withCancelHandling(async () => {
-		const result = await numberPrompt({
-			message,
-			default: opts?.default,
-			required: opts?.required,
-			min: opts?.min,
-			max: opts?.max,
-			step: opts?.step,
-			validate: opts?.validate,
-		});
-		return result ?? null;
-	}, null);
+	return withCancelHandling(
+		async () => {
+			const result = await numberPrompt({
+				message,
+				default: opts?.default,
+				required: opts?.required,
+				min: opts?.min,
+				max: opts?.max,
+				step: opts?.step,
+				validate: opts?.validate,
+			});
+			return result ?? null;
+		},
+		null,
+		message,
+	);
 }

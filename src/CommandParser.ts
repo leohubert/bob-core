@@ -6,6 +6,7 @@ import { MissingRequiredArgumentValue } from '@/src/errors/MissingRequiredArgume
 import { MissingRequiredFlagValue } from '@/src/errors/MissingRequiredFlagValue.js';
 import { ValidationError } from '@/src/errors/ValidationError.js';
 import { BadCommandArgument, BadCommandFlag, TooManyArguments } from '@/src/errors/index.js';
+import { isInteractive } from '@/src/lib/tty.js';
 import { ArgsSchema, ContextDefinition, FlagDefinition, FlagOpts, FlagReturnType, FlagsObject, FlagsSchema } from '@/src/lib/types.js';
 import { UX } from '@/src/ux/index.js';
 
@@ -296,7 +297,8 @@ export class CommandParser<Flags extends FlagsSchema, Arguments extends ArgsSche
 			const isEmpty = this.isEmptyValue(value);
 
 			if (definition.required && isEmpty) {
-				if (!this.shouldPromptForMissingFlags) {
+				// Without a terminal nobody can answer: the missing value is reported by name instead.
+				if (!this.shouldPromptForMissingFlags || !isInteractive()) {
 					throw kind === 'flag' ? new MissingRequiredFlagValue(key) : new MissingRequiredArgumentValue(key);
 				}
 

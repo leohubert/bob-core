@@ -56,5 +56,6 @@ export async function askForExpand<V = string>(
 				default: opts?.default,
 			}),
 		null,
+		message,
 	);
 }
