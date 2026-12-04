@@ -96,25 +96,19 @@ Two things handle it, and neither needs code in your entry point.
 **Command directories are loaded lazily.** `withCommands('./commands')` only queues the path; the walk
 happens on the first `runCommand`. `__complete` is the one command that skips it.
 
-**Point `completionCache` at a file** and the metadata is snapshotted there, so a keypress imports
-nothing at all:
+**Directory sources are manifest-backed by default.** Command metadata is cached on disk, so a
+keypress is answered without importing a single command module:
 
 ```typescript
-const cli = new Cli({
-  ctx,
-  binName: 'mycli',
-  completionCache: { file: path.join(rootDir, '.mycli-completion.json'), version: buildHash },
-});
-
-cli.withCommands('./commands');
+cli.withCommands({ path: './commands', version: buildHash, cacheFile: path.join(rootDir, '.mycli-manifest.json') });
 ```
 
 Use an absolute path — a relative one resolves against whatever directory the user was in when they
-pressed TAB. `version` is the invalidation key: a mismatch discards the snapshot, so a rebuild
+pressed TAB. `version` is the invalidation key: a mismatch discards the manifest, so a rebuild
 refreshes completion for free. In a dev setup where the key does not change as you edit commands,
-omit the cache instead (`version === 'dev' ? undefined : {...}`) rather than serving a stale one.
+pass `{ path, manifest: false }` rather than serving a stale one.
 
-A cache miss, and a dynamic slot under the cursor, are the only paths that import anything.
+A dynamic slot under the cursor is the only path that imports anything.
 
 `__complete` must obey two rules, and the built-in command already does:
 

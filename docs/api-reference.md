@@ -29,19 +29,28 @@ interface CliOptions<C> {
   binName?: string;   // Executable name as typed (e.g. `bdg`), used by completion scripts.
                       // Distinct from `name`; defaults to the basename of the running script.
   disableCompletion?: boolean;              // Skips the `completion` / `__complete` pair
-  completionCache?: CompletionCacheOptions; // Answers completion from a snapshot on disk
 }
 ```
 
 ### Methods
 
 ```typescript
-withCommands(...commands: Array<typeof Command<C> | Command<C> | string>): Promise<void>
-                     // Classes/instances register now; a directory is queued and walked on dispatch
+withCommands(...commands: Array<typeof Command<C> | Command<C> | string | CommandsPathOptions>): Promise<void>
+                     // Classes/instances register now; a directory is queued and walked on dispatch.
+                     // Directory sources are manifest-backed by default — dispatch imports one file.
 withCommandResolver(resolver: CommandResolver): this
 withFileImporter(importer: FileImporter): this
 runCommand(command: string | typeof Command | Command | undefined, ...args: string[]): Promise<number>
 runHelpCommand(): Promise<number>
+```
+
+```typescript
+interface CommandsPathOptions {
+  path: string;
+  manifest?: boolean;  // default true via Cli.withCommands; false = import everything eagerly
+  cacheFile?: string;  // default: node_modules/.cache/bob-core/<hash>.json near the commands dir
+  version?: string;    // invalidation key (e.g. build hash); omitted = per-file mtime+size stamps
+}
 ```
 
 ### Properties
@@ -343,6 +352,7 @@ All errors extend `BobError`.
 | `BadCommandArgument` | Argument fails parser validation |
 | `MissingRequiredArgumentValue` | Required argument missing |
 | `TooManyArguments` | Extra positional arguments in strict mode |
+| `PromptCancelledError` | User cancelled a prompt with Ctrl+C |
 | `ValidationError` | Generic validation failure |
 
 ---
@@ -373,7 +383,7 @@ parseCompletionRequest(argv: string[]): { shell: CompletionShell; words: string[
 // Script generation and candidate encoding (fish is the only dialect with a renderer)
 renderFishScript(opts: { binName: string }): string
 encodeFishCandidates(candidates: CompletionCandidate[]): string
-fishCompletionPath(binName: string): string   // ~/.config/fish/completions/<bin>.fish
+fishCompletionPath(binName: string): string   // absolute: <home>/.config/fish/completions/<bin>.fish
 
 // True when this invocation's stdout is machine-readable, so a host must stay silent on it
 writesMachineOutput(argv: string[]): boolean

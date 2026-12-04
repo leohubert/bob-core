@@ -1,5 +1,3 @@
-import { expand } from '@inquirer/prompts';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 
 export type ExpandKey =
@@ -48,6 +46,7 @@ export async function askForExpand<V = string>(
 	choices: Array<{ key: ExpandKey; name: string; value: V }>,
 	opts?: AskForExpandOptions,
 ): Promise<V | null> {
+	const { expand } = await import('@inquirer/prompts');
 	return withCancelHandling(
 		() =>
 			expand<V>({

@@ -1,6 +1,6 @@
-import chalk from 'chalk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { bold } from '@/src/lib/ansi.js';
 import { keyValue } from '@/src/ux/keyValue.js';
 
 describe('keyValue', () => {
@@ -36,8 +36,8 @@ describe('keyValue', () => {
 	it('should pad keys to max key width', () => {
 		keyValue({ a: '1', longkey: '2' });
 
-		expect(consoleSpy.mock.calls[0][0]).toContain(chalk.bold('a      '));
-		expect(consoleSpy.mock.calls[1][0]).toContain(chalk.bold('longkey'));
+		expect(consoleSpy.mock.calls[0][0]).toContain(bold('a      '));
+		expect(consoleSpy.mock.calls[1][0]).toContain(bold('longkey'));
 	});
 
 	it('should not output anything for empty input', () => {

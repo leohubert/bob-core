@@ -8,11 +8,6 @@ import { COMPLETE_COMMAND } from '@/src/completion/types.js';
 
 export type CompleteCommandOptions = {
 	commandRegistry: CommandRegistry;
-	/**
-	 * Where the command metadata comes from. Defaults to snapshotting the live registry, which means
-	 * hydrating it first; a cache-backed source is what keeps a keypress from importing anything.
-	 */
-	specs?: () => Promise<CommandSpec[]> | CommandSpec[];
 };
 
 /**
@@ -49,7 +44,7 @@ export default class CompleteCommand extends Command {
 
 			const registry = this.opts.commandRegistry;
 			const candidates = await resolveCompletion({
-				specs: await (this.opts.specs ? this.opts.specs() : this.liveSpecs()),
+				specs: await this.specs(),
 				words: request.words,
 				ctx: runOpts.ctx,
 				// Only reached when the slot under the cursor has live values, so the common keypress
@@ -70,8 +65,10 @@ export default class CompleteCommand extends Command {
 		return 0;
 	}
 
-	private async liveSpecs(): Promise<CommandSpec[]> {
-		await this.opts.commandRegistry.ensureLoaded();
+	private async specs(): Promise<CommandSpec[]> {
+		// Discovery is enough: manifest-backed sources serve every spec without importing a single
+		// command module, and non-manifest sources were loaded eagerly by discovery anyway.
+		await this.opts.commandRegistry.ensureDiscovered();
 
 		return commandSpecs(this.opts.commandRegistry);
 	}

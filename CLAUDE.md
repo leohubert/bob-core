@@ -10,7 +10,7 @@ Public docs live in `docs/`. The README is the canonical short-form quick start;
 
 ## Development commands
 
-- `npm run build` — Build CJS + ESM via Vite (outputs to `dist/`)
+- `npm run build` — Build ESM bundle via Vite (outputs to `dist/index.js` + `.d.ts` tree)
 - `npm test` — Run all Vitest tests
 - `npx vitest run src/path/to/file.test.ts` — Run a single test file
 - `npm run typecheck` — TypeScript type checking (`tsc --noEmit`)
@@ -35,7 +35,8 @@ Cli.runCommand → CommandRegistry.runCommand → Command.run
 |---|---|
 | `src/Cli.ts` | Entry point. Wires `CommandRegistry`, `ExceptionHandler`, and built-in `HelpCommand`. Generic `Cli<C>` for typed context. |
 | `src/Command.ts` | Abstract base class. Static metadata (`command`, `description`, `args`, `flags`, `examples`, `group`, `aliases`, `hidden`) plus runtime config (`disablePrompting`, `allowUnknownFlags`, `strictMode`, `disableDefaultOptions`). Instance access to `this.logger`, `this.ux`, `this.ctx`, `this.parser`. Abstract `handle(ctx, parsed)` + optional `preHandle()`. |
-| `src/CommandRegistry.ts` | Discovers/loads commands from filesystem paths or class refs. Fuzzy-matches unknown names. Pluggable via `withCommandResolver` / `withFileImporter`. |
+| `src/CommandRegistry.ts` | Discovers/loads commands from filesystem paths or class refs. Directory sources are manifest-backed: warm runs import only the dispatched command's file. Fuzzy-matches unknown names. Pluggable via `withCommandResolver` / `withFileImporter`. |
+| `src/CommandManifest.ts` | On-disk snapshot of command metadata + source file per command (extends `CommandSpec`). Version-key or mtime+size invalidation; every cache failure degrades to a cold build. |
 | `src/CommandParser.ts` | Parses argv via minimist, validates against schemas, type-converts, prompts for missing required values. |
 | `src/CommandWithSignature.ts` | **Deprecated.** Legacy string-signature class (`"cmd {arg} {--opt}"`). Still exported for compat. New code uses `Command`. See `docs/legacy/README.md`. |
 | `src/CommandSignatureParser.ts` | Parses the legacy signature strings into flags/args schemas. |
@@ -58,7 +59,7 @@ Cli.runCommand → CommandRegistry.runCommand → Command.run
 | `src/ux/` | `UX` class + standalone `askFor*`, `keyValue`, `table`, `newProgressBar`, `newLoader` |
 | `src/contracts/` | `LoggerContract` and other public interfaces |
 | `src/errors/` | `BobError` and concrete error classes (see below) |
-| `src/lib/` | `types.ts` (schemas, `Parsed`), helpers, string utils |
+| `src/lib/` | `types.ts` (schemas, `Parsed`, `Uses`), helpers, string utils, `ansi.ts` (internal chalk replacement) |
 | `src/shared/` | Internal parsers, ask-helpers |
 
 ### Flags & Args
@@ -100,7 +101,7 @@ Use `satisfies FlagsSchema` on `static flags` and `static args`, and type the `h
 
 **Display:** `table`, `keyValue`, `newProgressBar`, `newLoader`.
 
-All prompts are also exported as standalone functions. Prompts return `Promise<T | null>` where `null` means cancelled (Ctrl+C). Powered by `@inquirer/prompts` plus `inquirer-file-selector`.
+All prompts are also exported as standalone functions. Ctrl+C throws `PromptCancelledError`; `null` means stdin could not answer (EOF / non-interactive). Powered by `@inquirer/prompts` plus `inquirer-file-selector`.
 
 ### Command definition example
 
@@ -151,9 +152,10 @@ class MyCommand extends Command<MyContext> {
 
 ### Module system
 
-- ES modules (`"type": "module"`) with dual CJS/ESM via Vite
+- ES modules (`"type": "module"`), ESM-only output (Node ≥ 20.19 can `require()` it natively)
 - Import paths use `@/src/*` aliases (resolved by both Vite and Vitest)
-- Vite outputs to `dist/cjs/` and `dist/esm/`
+- Vite outputs a single `dist/index.js`; prompt libraries stay behind dynamic `import()` boundaries (startup cost — keep it that way)
+- Core version is baked in via the `__BOB_CORE_VERSION__` define (no runtime package.json read)
 - Public entry: `src/index.ts`
 
 ## Testing
@@ -171,7 +173,7 @@ class MyCommand extends Command<MyContext> {
 - `docs/interactive-prompts.md` — `this.ux` reference with examples
 - `docs/help-system.md` — auto-generated help, grouping, customization
 - `docs/shell-completion.md` — `completion`/`__complete`, `Flags.search`, snapshot caching
-- `docs/advanced.md` — context, custom resolvers, error handling, programmatic execution
+- `docs/advanced.md` — context, lazy ctx accessors, custom resolvers, error handling, programmatic execution
 - `docs/api-reference.md` — full public surface
 - `docs/examples.md` — end-to-end example CLIs
 - `docs/legacy/README.md` — deprecated `CommandWithSignature` reference + migration cheat sheet

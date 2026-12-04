@@ -1,15 +1,14 @@
 import path from 'node:path';
 
 import { Command } from '@/src/Command.js';
-import { CommandRegistry, CommandRegistryOptions, CommandResolver, FileImporter } from '@/src/CommandRegistry.js';
+import { CommandRegistry, CommandRegistryOptions, CommandResolver, CommandsPathOptions, FileImporter } from '@/src/CommandRegistry.js';
 import { ExceptionHandler } from '@/src/ExceptionHandler.js';
 import { Logger } from '@/src/Logger.js';
 import CompleteCommand, { CompleteCommandOptions } from '@/src/commands/CompleteCommand.js';
 import CompletionCommand, { CompletionCommandOptions } from '@/src/commands/CompletionCommand.js';
 import HelpCommand, { HelpCommandOptions } from '@/src/commands/HelpCommand.js';
-import { CompletionCacheOptions, readSpecCache, writeSpecCache } from '@/src/completion/cache.js';
-import { CommandSpec, commandSpecs } from '@/src/completion/specs.js';
 import { COMPLETE_COMMAND } from '@/src/completion/types.js';
+import { isBobCommandClass } from '@/src/lib/helpers.js';
 import { ContextDefinition } from '@/src/lib/types.js';
 
 /**
@@ -38,11 +37,6 @@ export type CliOptions<C extends ContextDefinition = ContextDefinition> = {
 	 * `completion` prints is what calls `__complete` — so one switch governs both.
 	 */
 	disableCompletion?: boolean;
-	/**
-	 * Answers completion from a metadata snapshot on disk instead of importing every command on each
-	 * keypress. Worth it once a CLI has enough commands for the import cost to be felt behind TAB.
-	 */
-	completionCache?: CompletionCacheOptions;
 };
 
 /**
@@ -106,30 +100,8 @@ export class Cli<C extends ContextDefinition = ContextDefinition> {
 		if (!opts.disableCompletion) {
 			const binName = opts.binName ?? defaultBinName();
 			this.commandRegistry.registerBuiltInCommand(this.newCompletionCommand({ binName }));
-			this.commandRegistry.registerBuiltInCommand(
-				this.newCompleteCommand({
-					commandRegistry: this.commandRegistry,
-					...(opts.completionCache ? { specs: this.cachedSpecs(opts.completionCache) } : {}),
-				}),
-			);
+			this.commandRegistry.registerBuiltInCommand(this.newCompleteCommand({ commandRegistry: this.commandRegistry }));
 		}
-	}
-
-	/**
-	 * Serves command metadata from `cache`, falling back to hydrating the registry and snapshotting
-	 * it. The miss is the only path that imports command modules.
-	 */
-	private cachedSpecs(cache: CompletionCacheOptions): () => Promise<CommandSpec[]> {
-		return async () => {
-			const cached = readSpecCache(cache);
-			if (cached) return cached;
-
-			await this.commandRegistry.ensureLoaded();
-			const specs = commandSpecs(this.commandRegistry);
-			writeSpecCache(cache, specs);
-
-			return specs;
-		};
 	}
 
 	/** Registers a custom resolver used by `loadCommandsPath` to import command modules. */
@@ -151,15 +123,24 @@ export class Cli<C extends ContextDefinition = ContextDefinition> {
 	 * the walk happens on the first {@link runCommand}, so `__complete` can answer from a spec
 	 * snapshot without importing a single command module. Code reaching past this into
 	 * `cli.commandRegistry` should `await commandRegistry.ensureLoaded()` first.
+	 *
+	 * Directory sources are manifest-backed by default: command metadata is cached on disk so warm
+	 * runs import only the dispatched command's file. Pass `{ path, manifest: false }` for the
+	 * previous import-everything behavior, or `{ path, version, cacheFile }` to control
+	 * invalidation and placement (see {@link CommandsPathOptions}).
 	 */
-	async withCommands(...commands: Array<typeof Command<C> | Command<C> | string>) {
+	async withCommands(...commands: Array<typeof Command<C> | Command<C> | string | CommandsPathOptions>) {
 		for (const command of commands) {
 			if (typeof command === 'string') {
-				this.commandRegistry.deferCommandsPath(command);
+				this.commandRegistry.deferCommandsPath({ path: command, manifest: true });
 			} else if (typeof command === 'function') {
 				this.registerCommand(command);
-			} else {
+			} else if (isBobCommandClass(command.constructor)) {
+				// Duck-typed via $type, never instanceof: a bundled host and its runtime-imported
+				// command files can hold two copies of this class.
 				this.registerCommand(command.constructor as typeof Command);
+			} else {
+				this.commandRegistry.deferCommandsPath({ manifest: true, ...(command as CommandsPathOptions) });
 			}
 		}
 	}
@@ -174,11 +155,12 @@ export class Cli<C extends ContextDefinition = ContextDefinition> {
 			return await this.runHelpCommand();
 		}
 
-		// `__complete` is the one command that must not pay for command discovery: it answers from a
-		// spec snapshot and imports modules only on a cache miss or a dynamic slot. Everything else,
-		// `help` included, needs the full registry.
+		// `__complete` is the one command that must not pay for command discovery: it answers from the
+		// manifest and imports a module only for a dynamic slot. Everything else, `help` included,
+		// needs the registry *discovered* — names and specs known — but not hydrated: dispatch imports
+		// the one command it runs, and `help` renders from specs.
 		if (command !== COMPLETE_COMMAND) {
-			await this.commandRegistry.ensureLoaded();
+			await this.commandRegistry.ensureDiscovered();
 		}
 
 		return await this.commandRegistry.runCommand(this.ctx ?? {}, command, ...args).catch(this.exceptionHandler.handle.bind(this.exceptionHandler));

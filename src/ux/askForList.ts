@@ -1,5 +1,3 @@
-import { input } from '@inquirer/prompts';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 
 export type AskForListOptions = {
@@ -9,6 +7,7 @@ export type AskForListOptions = {
 };
 
 export async function askForList(message: string, opts?: AskForListOptions): Promise<string[] | null> {
+	const { input } = await import('@inquirer/prompts');
 	const separator = opts?.separator ?? ',';
 
 	return withCancelHandling(async () => {

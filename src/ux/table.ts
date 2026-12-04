@@ -1,5 +1,4 @@
-import chalk from 'chalk';
-
+import { bold, dim } from '@/src/lib/ansi.js';
 import type { TableColumn, TableColumnAlignment } from '@/src/ux/types.js';
 
 export function table<T extends Record<string, unknown>>(data: T[], columns?: TableColumn<T>[]): void {
@@ -39,10 +38,10 @@ export function table<T extends Record<string, unknown>>(data: T[], columns?: Ta
 	};
 
 	const headerRow = cols.map((col, i) => formatCell(headers[i], colWidths[i], col.alignment)).join(sep);
-	console.log(chalk.bold(headerRow));
+	console.log(bold(headerRow));
 
 	const separatorRow = colWidths.map(w => '-'.repeat(w)).join(sep);
-	console.log(chalk.dim(separatorRow));
+	console.log(dim(separatorRow));
 
 	for (const row of data) {
 		const line = cols

@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { Command } from '@/src/Command.js';
 import { CommandRegistry } from '@/src/CommandRegistry.js';
@@ -233,6 +236,19 @@ describe('CommandRegistry', () => {
 	});
 
 	describe('Command not found handling', () => {
+		let realIsTTY: boolean | undefined;
+
+		// These exercise the suggestion prompt, which only runs on a terminal. Vitest's stdin is not
+		// one, so say so explicitly rather than depending on the ambient environment.
+		beforeEach(() => {
+			realIsTTY = process.stdin.isTTY;
+			Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
+		});
+
+		afterEach(() => {
+			Object.defineProperty(process.stdin, 'isTTY', { value: realIsTTY, configurable: true });
+		});
+
 		it('should throw error when command not found and no suggestions', async () => {
 			await expect(registry.runCommand({}, 'nonexistent')).rejects.toThrow();
 		});
@@ -297,6 +313,22 @@ describe('CommandRegistry', () => {
 			(registry as any).ux = { askForSelect, askForConfirmation };
 
 			await expect(registry.runCommand({}, 'totally-unrelated-name')).rejects.toThrow('not found');
+			expect(askForSelect).not.toHaveBeenCalled();
+			expect(askForConfirmation).not.toHaveBeenCalled();
+		});
+
+		it('never prompts when stdin is not a terminal, so a piped or CI run fails instead of stalling', async () => {
+			// A prompt written to a non-interactive stdin never settles: the process hangs while the
+			// stream is held open, and exits 0 the moment it EOFs — reporting success for a command
+			// that never ran. With nobody to ask, the unknown command is simply unknown.
+			Object.defineProperty(process.stdin, 'isTTY', { value: undefined, configurable: true });
+
+			registry.registerCommand(makeCommand('deploy'));
+			const askForSelect = vi.fn();
+			const askForConfirmation = vi.fn();
+			(registry as any).ux = { askForSelect, askForConfirmation };
+
+			await expect(registry.runCommand({}, 'deplog')).rejects.toThrow('not found');
 			expect(askForSelect).not.toHaveBeenCalled();
 			expect(askForConfirmation).not.toHaveBeenCalled();
 		});
@@ -487,6 +519,268 @@ describe('CommandRegistry', () => {
 
 		it('returns null for an unknown name rather than throwing, so callers can degrade quietly', () => {
 			expect(registry.findCommand('nope')).toBeNull();
+		});
+	});
+
+	describe('Manifest-backed sources', () => {
+		let commandsDir: string;
+		let cacheFile: string;
+
+		beforeEach(() => {
+			commandsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bob-commands-'));
+			cacheFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bob-manifest-cache-')), 'manifest.json');
+		});
+
+		afterEach(() => {
+			fs.rmSync(commandsDir, { recursive: true, force: true });
+			fs.rmSync(path.dirname(cacheFile), { recursive: true, force: true });
+		});
+
+		/**
+		 * Real files on disk (contents irrelevant — the counting resolver is the "importer"), so the
+		 * walk, the stamps, and the manifest IO are all the real thing. Command names come from file
+		 * basenames; `deploy` carries an alias to exercise the lazy alias table.
+		 */
+		function newManifestRegistry(names: string[], opts?: { version?: string }) {
+			for (const name of names) {
+				const file = path.join(commandsDir, `${name}.ts`);
+				if (!fs.existsSync(file)) fs.writeFileSync(file, `// ${name}`);
+			}
+
+			const resolver = vi.fn(async (file: string) => {
+				const name = path.basename(file, '.ts');
+				return makeCommand(name, () => 7, name === 'deploy' ? ['dpl'] : []);
+			});
+
+			const target = new CommandRegistry({ logger: mockLogger });
+			target.withCommandResolver(resolver);
+			target.deferCommandsPath({ path: commandsDir, manifest: true, cacheFile, ...(opts?.version ? { version: opts.version } : {}) });
+
+			return { target, resolver };
+		}
+
+		it('cold build imports every file once, writes the manifest, and registers eagerly', async () => {
+			const { target, resolver } = newManifestRegistry(['alpha', 'beta', 'deploy']);
+
+			await target.ensureDiscovered();
+
+			expect(resolver).toHaveBeenCalledTimes(3);
+			expect(fs.existsSync(cacheFile)).toBe(true);
+			await expect(target.runCommand({}, 'alpha')).resolves.toBe(7);
+			expect(resolver).toHaveBeenCalledTimes(3);
+		});
+
+		it('warm discovery imports nothing yet still knows every name, alias, and spec', async () => {
+			await newManifestRegistry(['alpha', 'beta', 'deploy']).target.ensureDiscovered();
+
+			const { target, resolver } = newManifestRegistry(['alpha', 'beta', 'deploy']);
+			await target.ensureDiscovered();
+
+			expect(resolver).not.toHaveBeenCalled();
+			expect(target.getAvailableCommands()).toEqual(expect.arrayContaining(['alpha', 'beta', 'deploy', 'dpl']));
+			expect(target.getCommandSpecs().map(spec => spec.name)).toEqual(expect.arrayContaining(['alpha', 'beta', 'deploy']));
+		});
+
+		it('warm dispatch imports exactly the one matching file', async () => {
+			await newManifestRegistry(['alpha', 'beta', 'deploy']).target.ensureDiscovered();
+
+			const { target, resolver } = newManifestRegistry(['alpha', 'beta', 'deploy']);
+			await expect(target.runCommand({}, 'beta')).resolves.toBe(7);
+
+			expect(resolver).toHaveBeenCalledExactlyOnceWith(path.join(commandsDir, 'beta.ts'));
+
+			// A second dispatch of the now-hydrated command imports nothing further.
+			await expect(target.runCommand({}, 'beta')).resolves.toBe(7);
+			expect(resolver).toHaveBeenCalledTimes(1);
+		});
+
+		it('dispatches through a lazy alias with a single import', async () => {
+			await newManifestRegistry(['alpha', 'deploy']).target.ensureDiscovered();
+
+			const { target, resolver } = newManifestRegistry(['alpha', 'deploy']);
+			await expect(target.runCommand({}, 'dpl')).resolves.toBe(7);
+
+			expect(resolver).toHaveBeenCalledExactlyOnceWith(path.join(commandsDir, 'deploy.ts'));
+		});
+
+		it('ensureLoaded hydrates everything, restoring the fully-classed contract', async () => {
+			await newManifestRegistry(['alpha', 'beta']).target.ensureDiscovered();
+
+			const { target, resolver } = newManifestRegistry(['alpha', 'beta']);
+			await target.ensureLoaded();
+
+			expect(resolver).toHaveBeenCalledTimes(2);
+			expect(target.findCommand('alpha')).not.toBeNull();
+			expect(target.getCommands().map(Cmd => Cmd.command)).toEqual(expect.arrayContaining(['alpha', 'beta']));
+		});
+
+		it('a touched file invalidates the stamps and triggers a cold rebuild', async () => {
+			await newManifestRegistry(['alpha', 'beta']).target.ensureDiscovered();
+
+			fs.appendFileSync(path.join(commandsDir, 'alpha.ts'), '\n// edited');
+
+			const { target, resolver } = newManifestRegistry(['alpha', 'beta']);
+			await target.ensureDiscovered();
+
+			expect(resolver).toHaveBeenCalledTimes(2);
+		});
+
+		it('a matching version key skips the walk entirely — the compiled-binary fast path', async () => {
+			await newManifestRegistry(['alpha', 'beta'], { version: 'v1' }).target.ensureDiscovered();
+
+			const { target, resolver } = newManifestRegistry(['alpha', 'beta'], { version: 'v1' });
+			const walk = vi.fn(async function* (): AsyncIterableIterator<string> {});
+			(target as any).listCommandsFiles = walk;
+
+			await target.ensureDiscovered();
+
+			expect(walk).not.toHaveBeenCalled();
+			expect(resolver).not.toHaveBeenCalled();
+			expect(target.getAvailableCommands()).toContain('alpha');
+		});
+
+		it('a version key mismatch rebuilds', async () => {
+			await newManifestRegistry(['alpha'], { version: 'v1' }).target.ensureDiscovered();
+
+			const { target, resolver } = newManifestRegistry(['alpha'], { version: 'v2' });
+			await target.ensureDiscovered();
+
+			expect(resolver).toHaveBeenCalledTimes(1);
+		});
+
+		it('a corrupt manifest silently rebuilds', async () => {
+			await newManifestRegistry(['alpha']).target.ensureDiscovered();
+			fs.writeFileSync(cacheFile, '{ definitely not json');
+
+			const { target, resolver } = newManifestRegistry(['alpha']);
+			await target.ensureDiscovered();
+
+			expect(resolver).toHaveBeenCalledTimes(1);
+			await expect(target.runCommand({}, 'alpha')).resolves.toBe(7);
+		});
+
+		it('recovers from a manifest that predates a command: rebuild-then-retry on dispatch', async () => {
+			await newManifestRegistry(['alpha'], { version: 'v1' }).target.ensureDiscovered();
+
+			// Same version key, so the stale manifest (without `zulu`) validates — but the directory
+			// has moved on. The dispatch miss must rebuild and then find the new command.
+			const { target, resolver } = newManifestRegistry(['alpha', 'zulu'], { version: 'v1' });
+			await expect(target.runCommand({}, 'zulu')).resolves.toBe(7);
+
+			expect(resolver).toHaveBeenCalledTimes(2);
+		});
+
+		it('a stale entry whose file no longer exports that command degrades to not-found after a rebuild', async () => {
+			await newManifestRegistry(['alpha', 'zulu']).target.ensureDiscovered();
+
+			// `zulu.ts` now exports a command named something else entirely.
+			const resolver = vi.fn(async (file: string) => {
+				const name = path.basename(file, '.ts');
+				return makeCommand(name === 'zulu' ? 'omega' : name, () => 7);
+			});
+			const target = new CommandRegistry({ logger: mockLogger });
+			target.withCommandResolver(resolver);
+			target.deferCommandsPath({ path: commandsDir, manifest: true, cacheFile, version: undefined });
+			(target as any).ux = { askForSelect: vi.fn(), askForConfirmation: vi.fn() };
+
+			// Stamps still match (files untouched), so the manifest still lists `zulu` — hydration
+			// discovers the mismatch, drops it, rebuilds, and the retry correctly misses.
+			fs.writeFileSync(cacheFile, fs.readFileSync(cacheFile));
+			await expect(target.runCommand({}, 'zulu')).rejects.toThrow('not found');
+			expect(target.getAvailableCommands()).toContain('omega');
+		});
+
+		it('a command file that fails to import surfaces loudly from ensureLoaded, never silently vanishing', async () => {
+			await newManifestRegistry(['alpha', 'boom']).target.ensureDiscovered();
+
+			const resolver = vi.fn(async (file: string) => {
+				if (file.endsWith('boom.ts')) throw new Error('syntax error');
+				return makeCommand(path.basename(file, '.ts'), () => 7);
+			});
+			const target = new CommandRegistry({ logger: mockLogger });
+			target.withCommandResolver(resolver);
+			target.deferCommandsPath({ path: commandsDir, manifest: true, cacheFile });
+
+			await expect(target.ensureLoaded()).rejects.toThrow(/boom\.ts failed to load/);
+		});
+
+		it('a broken command file also fails its own dispatch with the wrapped error', async () => {
+			await newManifestRegistry(['alpha', 'boom']).target.ensureDiscovered();
+
+			const resolver = vi.fn(async (file: string) => {
+				if (file.endsWith('boom.ts')) throw new Error('syntax error');
+				return makeCommand(path.basename(file, '.ts'), () => 7);
+			});
+			const target = new CommandRegistry({ logger: mockLogger });
+			target.withCommandResolver(resolver);
+			target.deferCommandsPath({ path: commandsDir, manifest: true, cacheFile });
+
+			await expect(target.runCommand({}, 'boom')).rejects.toThrow(/boom\.ts failed to load/);
+			await expect(target.runCommand({}, 'alpha')).resolves.toBe(7);
+		});
+
+		it('a rebuild still throws on a new duplicate file, even when the name was already hydrated', async () => {
+			await newManifestRegistry(['alpha'], { version: 'v1' }).target.ensureDiscovered();
+
+			// clone.ts also exports a command named `alpha`; the stale v1 manifest hides it until a
+			// dispatch miss triggers the rebuild — which must surface the duplicate, not mask it.
+			fs.writeFileSync(path.join(commandsDir, 'clone.ts'), '// clone');
+			const resolver = vi.fn(async (file: string) => {
+				const name = path.basename(file, '.ts');
+				return makeCommand(name === 'clone' ? 'alpha' : name, () => 7);
+			});
+			const target = new CommandRegistry({ logger: mockLogger });
+			target.withCommandResolver(resolver);
+			target.deferCommandsPath({ path: commandsDir, manifest: true, cacheFile, version: 'v1' });
+
+			await expect(target.runCommand({}, 'alpha')).resolves.toBe(7);
+			await expect(target.runCommand({}, 'ghost')).rejects.toThrow(/clone\.ts failed to load.*already registered/);
+		});
+
+		it('an unwritable cache file never breaks the build or the dispatch', async () => {
+			fs.writeFileSync(path.join(commandsDir, 'alpha.ts'), '// alpha');
+			const resolver = vi.fn(async (file: string) => makeCommand(path.basename(file, '.ts'), () => 7));
+			const target = new CommandRegistry({ logger: mockLogger });
+			target.withCommandResolver(resolver);
+			// A directory as the cache file: every write attempt fails, none of them may surface.
+			target.deferCommandsPath({ path: commandsDir, manifest: true, cacheFile: commandsDir });
+
+			await target.ensureDiscovered();
+
+			expect(resolver).toHaveBeenCalledTimes(1);
+			await expect(target.runCommand({}, 'alpha')).resolves.toBe(7);
+		});
+
+		it('fuzzy suggestions see lazy names without importing anything', async () => {
+			// Suggestions only run on a terminal; vitest's stdin is not one.
+			const realIsTTY = process.stdin.isTTY;
+			Object.defineProperty(process.stdin, 'isTTY', { value: true, configurable: true });
+			onTestFinished(() => {
+				Object.defineProperty(process.stdin, 'isTTY', { value: realIsTTY, configurable: true });
+			});
+
+			await newManifestRegistry(['deploy']).target.ensureDiscovered();
+
+			const { target, resolver } = newManifestRegistry(['deploy']);
+			const askForConfirmation = vi.fn().mockResolvedValue(true);
+			(target as any).ux = { askForConfirmation, askForSelect: vi.fn() };
+
+			await expect(target.runCommand({}, 'depoy')).resolves.toBe(7);
+
+			expect(askForConfirmation).toHaveBeenCalledWith(expect.stringContaining('deploy'));
+			// One import: the accepted suggestion's hydration. Discovery itself stayed at zero.
+			expect(resolver).toHaveBeenCalledTimes(1);
+		});
+
+		it('a lazy directory command shadows a built-in of the same name', async () => {
+			await newManifestRegistry(['status']).target.ensureDiscovered();
+
+			const { target } = newManifestRegistry(['status']);
+			target.registerBuiltInCommand(new (makeCommand('status', () => 99))());
+			await target.ensureDiscovered();
+
+			expect(target.findCommand('status')).toBeNull();
+			await expect(target.runCommand({}, 'status')).resolves.toBe(7);
 		});
 	});
 });

@@ -1,5 +1,3 @@
-import { checkbox } from '@inquirer/prompts';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 import type { SelectOption } from '@/src/ux/types.js';
 
@@ -18,6 +16,7 @@ export async function askForCheckbox<V = string>(
 	choices: Array<string | SelectOption<V>>,
 	opts?: AskForCheckboxOptions<V>,
 ): Promise<V[] | null> {
+	const { checkbox } = await import('@inquirer/prompts');
 	if (choices.length === 0) {
 		throw new Error('No options provided');
 	}

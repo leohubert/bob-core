@@ -1,5 +1,3 @@
-import { confirm } from '@inquirer/prompts';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 
 export type AskForConfirmationOptions = {
@@ -13,6 +11,7 @@ export type AskForConfirmationOptions = {
  * every other prompt in the {@link UX} module.
  */
 export async function askForConfirmation(message = 'Do you want to continue?', opts?: AskForConfirmationOptions): Promise<boolean | null> {
+	const { confirm } = await import('@inquirer/prompts');
 	return withCancelHandling(
 		() =>
 			confirm({

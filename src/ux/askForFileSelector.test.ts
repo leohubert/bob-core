@@ -1,7 +1,8 @@
-import { ExitPromptError } from '@inquirer/core';
 import { fileSelector } from 'inquirer-file-selector';
 import { describe, expect, it, vi } from 'vitest';
 
+import { PromptCancelledError } from '@/src/errors/PromptCancelledError.js';
+import { newExitPromptError } from '@/src/fixtures.test.js';
 import { askForFileSelector } from '@/src/ux/askForFileSelector.js';
 
 vi.mock('inquirer-file-selector', () => ({
@@ -57,12 +58,10 @@ describe('askForFileSelector', () => {
 		);
 	});
 
-	it('should return null on cancel', async () => {
-		vi.mocked(fileSelector).mockRejectedValue(new ExitPromptError('cancelled'));
+	it("propagates a cancel rather than answering on the user's behalf", async () => {
+		vi.mocked(fileSelector).mockRejectedValue(newExitPromptError());
 
-		const result = await askForFileSelector('Select');
-
-		expect(result).toBeNull();
+		await expect(askForFileSelector('Select')).rejects.toBeInstanceOf(PromptCancelledError);
 	});
 
 	it('should return null when fileSelector returns null', async () => {

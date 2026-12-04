@@ -1,9 +1,8 @@
-import chalk from 'chalk';
-
 import type { LoggerContract } from '@/src/contracts/index.js';
 import { BobError } from '@/src/errors/BobError.js';
 import { ErrorDetail, quote, renderError } from '@/src/errors/renderError.js';
 import { formatAlias, normalizeAliases } from '@/src/flags/helpers.js';
+import { cyan, dim } from '@/src/lib/ansi.js';
 import { FlagsSchema } from '@/src/lib/types.js';
 import { isOptionFlag } from '@/src/shared/flagsUtils.js';
 
@@ -26,8 +25,8 @@ export class InvalidFlag extends BobError {
 			const nameWithAlias = `--${name}${aliasSegment}`;
 			const typeDisplay = isOptionFlag(definition) ? definition.options.join(' | ') : definition.type;
 			const description = definition.description ?? '';
-			const value = description ? `${description} ${chalk.dim(`(${typeDisplay})`)}` : chalk.dim(`(${typeDisplay})`);
-			return [chalk.cyan(nameWithAlias), value];
+			const value = description ? `${description} ${dim(`(${typeDisplay})`)}` : dim(`(${typeDisplay})`);
+			return [cyan(nameWithAlias), value];
 		});
 
 		renderError(logger, {

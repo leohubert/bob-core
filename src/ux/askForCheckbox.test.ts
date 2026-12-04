@@ -1,7 +1,8 @@
-import { ExitPromptError } from '@inquirer/core';
 import { checkbox } from '@inquirer/prompts';
 import { describe, expect, it, vi } from 'vitest';
 
+import { PromptCancelledError } from '@/src/errors/PromptCancelledError.js';
+import { newExitPromptError } from '@/src/fixtures.test.js';
 import { askForCheckbox } from '@/src/ux/askForCheckbox.js';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -31,11 +32,9 @@ describe('askForCheckbox', () => {
 		await expect(askForCheckbox('Select', [])).rejects.toThrow('No options provided');
 	});
 
-	it('should return null on cancel', async () => {
-		vi.mocked(checkbox).mockRejectedValue(new ExitPromptError('cancelled'));
+	it("propagates a cancel rather than answering on the user's behalf", async () => {
+		vi.mocked(checkbox).mockRejectedValue(newExitPromptError());
 
-		const result = await askForCheckbox('Select', ['a']);
-
-		expect(result).toBeNull();
+		await expect(askForCheckbox('Select', ['a'])).rejects.toBeInstanceOf(PromptCancelledError);
 	});
 });

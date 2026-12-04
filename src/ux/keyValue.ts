@@ -1,10 +1,9 @@
-import chalk from 'chalk';
-
+import { bold } from '@/src/lib/ansi.js';
 import type { KeyValueOptions } from '@/src/ux/types.js';
 
 export function keyValue(pairs: Record<string, unknown> | Array<[string, unknown]>, opts?: KeyValueOptions): void {
 	const separator = opts?.separator ?? ': ';
-	const keyStyle = opts?.keyStyle ?? chalk.bold;
+	const keyStyle = opts?.keyStyle ?? bold;
 
 	const entries: Array<[string, unknown]> = Array.isArray(pairs) ? pairs : Object.entries(pairs);
 

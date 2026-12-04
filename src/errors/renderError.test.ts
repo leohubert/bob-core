@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LoggerContract } from '@/src/contracts/index.js';
 import { renderError } from '@/src/errors/renderError.js';
 
-function newLogger(): LoggerContract & { log: any } {
+function newLogger(): LoggerContract & { error: any } {
 	return {
 		log: vi.fn(),
 		info: vi.fn(),
@@ -21,7 +21,7 @@ describe('renderError', () => {
 	it('renders a bare title with no gutter when there are no details or hints', () => {
 		const logger = newLogger();
 		renderError(logger, { title: 'something went wrong' });
-		const out = logger.log.mock.calls.map((c: any) => stripAnsi(c[0])).join('\n');
+		const out = logger.error.mock.calls.map((c: any) => stripAnsi(c[0])).join('\n');
 		expect(out).toContain('error: something went wrong');
 		expect(out).not.toContain('│');
 	});
@@ -35,7 +35,7 @@ describe('renderError', () => {
 				['much-longer-label', 'b'],
 			],
 		});
-		const calls = logger.log.mock.calls.map((c: any) => stripAnsi(c[0]));
+		const calls = logger.error.mock.calls.map((c: any) => stripAnsi(c[0]));
 		const detailLines = calls.filter((l: string) => l.includes('│  ') && (l.includes(' a') || l.includes(' b')));
 		expect(detailLines).toHaveLength(2);
 		// Both lines should align — the value column lands at the same offset in both.
@@ -46,7 +46,7 @@ describe('renderError', () => {
 	it('renders hint with the corner glyph when provided', () => {
 		const logger = newLogger();
 		renderError(logger, { title: 'oops', hint: 'try --help' });
-		const out = logger.log.mock.calls.map((c: any) => stripAnsi(c[0])).join('\n');
+		const out = logger.error.mock.calls.map((c: any) => stripAnsi(c[0])).join('\n');
 		expect(out).toContain('try: try --help');
 		expect(out).toContain('└─');
 	});

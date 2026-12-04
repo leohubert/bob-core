@@ -1,7 +1,8 @@
-import { ExitPromptError } from '@inquirer/core';
 import { expand } from '@inquirer/prompts';
 import { describe, expect, it, vi } from 'vitest';
 
+import { PromptCancelledError } from '@/src/errors/PromptCancelledError.js';
+import { newExitPromptError } from '@/src/fixtures.test.js';
 import { askForExpand } from '@/src/ux/askForExpand.js';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -26,11 +27,9 @@ describe('askForExpand', () => {
 		expect(result).toBe('yes');
 	});
 
-	it('should return null on cancel', async () => {
-		vi.mocked(expand).mockRejectedValue(new ExitPromptError('cancelled'));
+	it("propagates a cancel rather than answering on the user's behalf", async () => {
+		vi.mocked(expand).mockRejectedValue(newExitPromptError());
 
-		const result = await askForExpand('Proceed?', [{ key: 'y', name: 'Yes', value: 'yes' }]);
-
-		expect(result).toBeNull();
+		await expect(askForExpand('Proceed?', [{ key: 'y', name: 'Yes', value: 'yes' }])).rejects.toBeInstanceOf(PromptCancelledError);
 	});
 });

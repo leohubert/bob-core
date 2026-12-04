@@ -1,8 +1,7 @@
-import chalk from 'chalk';
-
 import type { LoggerContract } from '@/src/contracts/index.js';
 import { BobError } from '@/src/errors/BobError.js';
 import { ErrorDetail, quote, renderError } from '@/src/errors/renderError.js';
+import { dim, green, yellow } from '@/src/lib/ansi.js';
 import { FlagDefinition } from '@/src/lib/types.js';
 
 export type ArgumentProps = {
@@ -30,9 +29,9 @@ export class BadCommandArgument extends BobError {
 
 	pretty(logger: LoggerContract): void {
 		const details: ErrorDetail[] = [];
-		if (this.detail.value != undefined) details.push([chalk.dim('value'), chalk.yellow(`"${this.detail.value}"`)]);
-		if (this.detail.reason != undefined) details.push([chalk.dim('reason'), this.detail.reason]);
-		if (this.argDefinition?.help != undefined) details.push([chalk.dim('help'), chalk.green(this.argDefinition.help)]);
+		if (this.detail.value != undefined) details.push([dim('value'), yellow(`"${this.detail.value}"`)]);
+		if (this.detail.reason != undefined) details.push([dim('reason'), this.detail.reason]);
+		if (this.argDefinition?.help != undefined) details.push([dim('help'), green(this.argDefinition.help)]);
 
 		renderError(logger, {
 			title: `argument ${quote(this.detail.arg)} is invalid`,

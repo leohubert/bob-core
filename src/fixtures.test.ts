@@ -50,3 +50,10 @@ export function argOptsMock(definition: FlagDefinition<any, any>, overrides?: Pa
 		...overrides,
 	};
 }
+
+/** Builds the cancellation error inquirer throws on Ctrl+C, matched by name (see `ux/helpers.ts`). */
+export function newExitPromptError(message = 'cancelled'): Error {
+	const error = new Error(message);
+	error.name = 'ExitPromptError';
+	return error;
+}

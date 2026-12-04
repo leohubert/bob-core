@@ -1,20 +1,16 @@
-import chalk from 'chalk';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-
 import { Command } from '@/src/Command.js';
 import { CommandRegistry } from '@/src/CommandRegistry.js';
+import { CommandSpec } from '@/src/completion/specs.js';
+import { gray, green, yellow } from '@/src/lib/ansi.js';
 import { generateSpace } from '@/src/lib/string.js';
 
-function readCoreVersion(): string {
-	try {
-		const url = new URL('../../package.json', import.meta.url);
-		const json = readFileSync(fileURLToPath(url), 'utf8');
-		return JSON.parse(json).version ?? '0.0.0';
-	} catch {
-		return '0.0.0';
-	}
-}
+/**
+ * Baked in at build time (vite `define`): a runtime read of package.json cannot work inside a
+ * bundle or a compiled binary, where the file does not exist on disk. The `typeof` guard covers
+ * loaders that run the raw sources without the define (e.g. `npm start` via swc-node).
+ */
+declare const __BOB_CORE_VERSION__: string | undefined;
+const coreVersion = typeof __BOB_CORE_VERSION__ === 'string' ? __BOB_CORE_VERSION__ : '0.0.0';
 
 export type HelpCommandOptions = {
 	commandRegistry: CommandRegistry;
@@ -24,45 +20,45 @@ export type HelpCommandOptions = {
 
 export default class HelpCommand extends Command {
 	static command = 'help';
-	static description = chalk.bold('Show help information about the CLI and its commands');
+	static description = 'Show help information about the CLI and its commands';
 
 	constructor(private opts: HelpCommandOptions) {
 		super();
 	}
 
 	async handle(): Promise<void> {
-		const commands = this.opts.commandRegistry.getCommands().filter(Cmd => !Cmd.hidden);
+		// Specs, not classes: lazily discovered commands render from their manifest metadata
+		// without importing a single command module.
+		const commands = this.opts.commandRegistry.getCommandSpecs().filter(spec => !spec.hidden);
 
 		const cliName = this.opts.cliName ?? 'Bob CLI';
 		const version = this.opts.cliVersion ?? '0.0.0';
 
-		const coreVersion = readCoreVersion();
+		this.logger.log(`${cliName} ${green(version)} (core: ${yellow(coreVersion)})
 
-		this.logger.log(`${cliName} ${chalk.green(version)} (core: ${chalk.yellow(coreVersion)})
-
-${chalk.yellow('Usage')}:
+${yellow('Usage')}:
   command [options] [arguments]
 
-${chalk.yellow('Available commands')}:
+${yellow('Available commands')}:
 `);
 
 		const maxCommandLength =
 			Math.max(
-				...commands.map(Cmd => {
-					const aliasDisplay = Cmd.aliases.length > 0 ? ` (${Cmd.aliases.join(', ')})` : '';
-					return Cmd.command.length + aliasDisplay.length;
+				...commands.map(spec => {
+					const aliasDisplay = spec.aliases.length > 0 ? ` (${spec.aliases.join(', ')})` : '';
+					return spec.name.length + aliasDisplay.length;
 				}),
 			) ?? 0;
-		const commandByGroups: { [key: string]: Array<typeof Command> } = {};
+		const commandByGroups: { [key: string]: CommandSpec[] } = {};
 
-		for (const Cmd of commands) {
-			const commandGroup = Cmd.group ?? Cmd.command.split(':')[0];
+		for (const spec of commands) {
+			const commandGroup = spec.group ?? spec.name.split(':')[0];
 
 			if (!commandByGroups[commandGroup]) {
 				commandByGroups[commandGroup] = [];
 			}
 
-			commandByGroups[commandGroup].push(Cmd);
+			commandByGroups[commandGroup].push(spec);
 		}
 
 		const sortedCommandsByGroups = Object.entries(commandByGroups)
@@ -73,19 +69,19 @@ ${chalk.yellow('Available commands')}:
 			const isGrouped = groupCommands.length > 1;
 
 			if (isGrouped) {
-				this.logger.log(chalk.yellow(`${group}:`));
+				this.logger.log(yellow(`${group}:`));
 			}
 
-			const sortedGroupCommands = groupCommands.sort((a, b) => a.command.toLowerCase().localeCompare(b.command.toLowerCase()));
+			const sortedGroupCommands = groupCommands.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
 
-			for (const Cmd of sortedGroupCommands) {
-				const aliasDisplay = Cmd.aliases.length > 0 ? chalk.gray(` (${Cmd.aliases.join(', ')})`) : '';
-				const displayLength = Cmd.command.length + (Cmd.aliases.length > 0 ? ` (${Cmd.aliases.join(', ')})`.length : 0);
+			for (const spec of sortedGroupCommands) {
+				const aliasDisplay = spec.aliases.length > 0 ? gray(` (${spec.aliases.join(', ')})`) : '';
+				const displayLength = spec.name.length + (spec.aliases.length > 0 ? ` (${spec.aliases.join(', ')})`.length : 0);
 				let spaces = generateSpace(maxCommandLength - displayLength);
 				if (isGrouped) {
 					spaces = spaces.slice(2);
 				}
-				this.logger.log(`${isGrouped ? '  ' : ''}${chalk.green(Cmd.command)}${aliasDisplay} ${spaces} ${Cmd.description}`);
+				this.logger.log(`${isGrouped ? '  ' : ''}${green(spec.name)}${aliasDisplay} ${spaces} ${spec.description ?? ''}`);
 			}
 		}
 	}

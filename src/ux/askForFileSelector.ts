@@ -1,5 +1,3 @@
-import { fileSelector } from 'inquirer-file-selector';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 
 export type AskForFileSelectorOptions = {
@@ -11,6 +9,7 @@ export type AskForFileSelectorOptions = {
 };
 
 export async function askForFileSelector(message: string, opts?: AskForFileSelectorOptions): Promise<string | null> {
+	const { fileSelector } = await import('inquirer-file-selector');
 	return withCancelHandling(async () => {
 		const result = await fileSelector({
 			message,

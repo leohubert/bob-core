@@ -1,5 +1,3 @@
-import { select } from '@inquirer/prompts';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 import type { SelectOption } from '@/src/ux/types.js';
 
@@ -10,6 +8,7 @@ export type AskForSelectOptions<V> = {
 };
 
 export async function askForSelect<V = string>(message: string, choices: Array<string | SelectOption<V>>, opts?: AskForSelectOptions<V>): Promise<V | null> {
+	const { select } = await import('@inquirer/prompts');
 	if (choices.length === 0) {
 		throw new Error('No options provided');
 	}

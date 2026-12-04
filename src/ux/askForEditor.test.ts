@@ -1,7 +1,8 @@
-import { ExitPromptError } from '@inquirer/core';
 import { editor } from '@inquirer/prompts';
 import { describe, expect, it, vi } from 'vitest';
 
+import { PromptCancelledError } from '@/src/errors/PromptCancelledError.js';
+import { newExitPromptError } from '@/src/fixtures.test.js';
 import { askForEditor } from '@/src/ux/askForEditor.js';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -32,11 +33,9 @@ describe('askForEditor', () => {
 		expect(editor).toHaveBeenCalledWith(expect.objectContaining({ default: 'initial', postfix: '.md' }));
 	});
 
-	it('should return null on cancel', async () => {
-		vi.mocked(editor).mockRejectedValue(new ExitPromptError('cancelled'));
+	it("propagates a cancel rather than answering on the user's behalf", async () => {
+		vi.mocked(editor).mockRejectedValue(newExitPromptError());
 
-		const result = await askForEditor('Edit');
-
-		expect(result).toBeNull();
+		await expect(askForEditor('Edit')).rejects.toBeInstanceOf(PromptCancelledError);
 	});
 });

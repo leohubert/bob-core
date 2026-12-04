@@ -1,7 +1,7 @@
-import chalk from 'chalk';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { encodeFishCandidates, renderFishScript } from '@/src/completion/fish.js';
+import { bold } from '@/src/lib/ansi.js';
 
 const ESC = String.fromCharCode(27);
 
@@ -68,9 +68,12 @@ describe('encodeFishCandidates', () => {
 		expect(encodeFishCandidates([{ value: 'help', description: styled }])).toBe('help\tShow help');
 	});
 
-	it('strips the styling chalk actually produces for a command description', () => {
-		const encoded = encodeFishCandidates([{ value: 'help', description: chalk.bold('Show help') }]);
+	it('strips the styling our ansi util actually produces for a command description', () => {
+		vi.stubEnv('FORCE_COLOR', '1');
+		const styled = bold('Show help');
+		vi.unstubAllEnvs();
+		expect(styled).not.toBe('Show help');
 
-		expect(encoded).toBe('help\tShow help');
+		expect(encodeFishCandidates([{ value: 'help', description: styled }])).toBe('help\tShow help');
 	});
 });

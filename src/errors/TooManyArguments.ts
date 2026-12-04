@@ -1,8 +1,7 @@
-import chalk from 'chalk';
-
 import type { LoggerContract } from '@/src/contracts/index.js';
 import { BobError } from '@/src/errors/BobError.js';
 import { renderError } from '@/src/errors/renderError.js';
+import { bold, dim, green, yellow } from '@/src/lib/ansi.js';
 
 /** Thrown in strict mode when more positional arguments were supplied than the schema declares. */
 export class TooManyArguments extends BobError {
@@ -19,8 +18,8 @@ export class TooManyArguments extends BobError {
 		renderError(logger, {
 			title: 'too many arguments',
 			details: [
-				[chalk.dim('expected'), chalk.green(String(this.expected))],
-				[chalk.dim('received'), chalk.bold.yellow(String(this.received))],
+				[dim('expected'), green(String(this.expected))],
+				[dim('received'), bold(yellow(String(this.received)))],
 			],
 		});
 	}

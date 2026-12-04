@@ -264,7 +264,13 @@ export class CommandParser<Flags extends FlagsSchema, Arguments extends ArgsSche
 	}
 
 	private buildOpts(name: string, definition: FlagDefinition): FlagOpts {
-		return { name, ux: this.ux, ctx: this.opts.ctx, definition, cmd: this.opts.cmd ?? Command };
+		return {
+			name,
+			ux: this.ux,
+			ctx: this.opts.ctx,
+			definition,
+			cmd: this.opts.cmd ?? Command,
+		};
 	}
 
 	/**

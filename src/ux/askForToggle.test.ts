@@ -1,7 +1,8 @@
-import { ExitPromptError } from '@inquirer/core';
 import { confirm } from '@inquirer/prompts';
 import { describe, expect, it, vi } from 'vitest';
 
+import { PromptCancelledError } from '@/src/errors/PromptCancelledError.js';
+import { newExitPromptError } from '@/src/fixtures.test.js';
 import { askForToggle } from '@/src/ux/askForToggle.js';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -32,11 +33,9 @@ describe('askForToggle', () => {
 		expect(call.transformer!(false)).toBe('Off');
 	});
 
-	it('should return null on cancel (matches the cancel contract used by the rest of UX)', async () => {
-		vi.mocked(confirm).mockRejectedValue(new ExitPromptError('cancelled'));
+	it("propagates a cancel rather than answering on the user's behalf", async () => {
+		vi.mocked(confirm).mockRejectedValue(newExitPromptError());
 
-		const result = await askForToggle('Enable?');
-
-		expect(result).toBeNull();
+		await expect(askForToggle('Enable?')).rejects.toBeInstanceOf(PromptCancelledError);
 	});
 });

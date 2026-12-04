@@ -43,6 +43,42 @@ export default class FetchUsersCommand extends Command<AppContext> {
 }
 ```
 
+## Expensive dependencies in ctx
+
+`ctx` is the host's object; bob-core only passes it through. When a client is expensive to build —
+a DB connection, a gRPC channel, an authenticated SDK — put a memoized accessor on `ctx` instead of
+the client itself, and keep the module `import()` inside it. Nothing that never touches the service
+pays for it, and there is nothing to declare per command.
+
+```typescript
+type Lazy<T> = () => Promise<T>;
+
+function lazy<T>(create: () => Promise<T>): Lazy<T> {
+  let pending: Promise<T> | undefined;
+
+  return () => (pending ??= create());
+}
+
+const ctx = {
+  env,
+  db: lazy(async () => (await import('./db.js')).DatabaseClient.connect()),
+};
+```
+
+```typescript
+export default class FetchUsersCommand extends Command<AppContext> {
+  static command = 'users:fetch';
+
+  async handle(ctx: AppContext) {
+    const db = await ctx.db();
+    await db.saveUsers(users);
+  }
+}
+```
+
+The same accessor works from a `Flags.search` source, which runs before `handle` — completion and
+the interactive prompt reach a service exactly the way a command body does.
+
 ## Custom command resolvers
 
 Override how files in a `withCommands(path)` directory are turned into commands.

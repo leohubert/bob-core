@@ -1,5 +1,3 @@
-import { editor } from '@inquirer/prompts';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 
 export type AskForEditorOptions = {
@@ -10,6 +8,7 @@ export type AskForEditorOptions = {
 };
 
 export async function askForEditor(message: string, opts?: AskForEditorOptions): Promise<string | null> {
+	const { editor } = await import('@inquirer/prompts');
 	return withCancelHandling(
 		() =>
 			editor({

@@ -1,7 +1,8 @@
-import { ExitPromptError } from '@inquirer/core';
 import { select } from '@inquirer/prompts';
 import { describe, expect, it, vi } from 'vitest';
 
+import { PromptCancelledError } from '@/src/errors/PromptCancelledError.js';
+import { newExitPromptError } from '@/src/fixtures.test.js';
 import { askForSelect } from '@/src/ux/askForSelect.js';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -43,11 +44,9 @@ describe('askForSelect', () => {
 		await expect(askForSelect('Choose', [])).rejects.toThrow('No options provided');
 	});
 
-	it('should return null on cancel', async () => {
-		vi.mocked(select).mockRejectedValue(new ExitPromptError('cancelled'));
+	it("propagates a cancel rather than answering on the user's behalf", async () => {
+		vi.mocked(select).mockRejectedValue(newExitPromptError());
 
-		const result = await askForSelect('Choose', ['Option 1']);
-
-		expect(result).toBeNull();
+		await expect(askForSelect('Choose', ['Option 1'])).rejects.toBeInstanceOf(PromptCancelledError);
 	});
 });

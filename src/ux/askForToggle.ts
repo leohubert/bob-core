@@ -1,5 +1,3 @@
-import { confirm } from '@inquirer/prompts';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 
 export type AskForToggleOptions = {
@@ -13,6 +11,7 @@ export type AskForToggleOptions = {
  * `null` if cancelled (Ctrl+C / SIGINT).
  */
 export async function askForToggle(message: string, opts?: AskForToggleOptions): Promise<boolean | null> {
+	const { confirm } = await import('@inquirer/prompts');
 	const active = opts?.active ?? 'Yes';
 	const inactive = opts?.inactive ?? 'No';
 

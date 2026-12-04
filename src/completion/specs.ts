@@ -1,6 +1,6 @@
-import { Command } from '@/src/Command.js';
-import { CommandRegistry } from '@/src/CommandRegistry.js';
-import { FlagDefinition, FlagsSchema } from '@/src/lib/types.js';
+import type { Command } from '@/src/Command.js';
+import type { CommandRegistry } from '@/src/CommandRegistry.js';
+import type { FlagDefinition, FlagsSchema } from '@/src/lib/types.js';
 
 /**
  * Everything completion needs to know about one flag or positional argument.
@@ -30,6 +30,8 @@ export type CommandSpec = {
 	description?: string;
 	aliases: string[];
 	hidden: boolean;
+	/** Raw `static group` — consumers fall back to the `:`-prefix convention themselves. */
+	group?: string;
 	/** Already merged with `baseFlags`, matching what the parser will accept. */
 	flags: ParameterSpec[];
 	/** Ordered, because position is what identifies a positional argument. */
@@ -61,7 +63,7 @@ function toParameterSpecs(schema: FlagsSchema): ParameterSpec[] {
 	return Object.entries(schema).map(([name, definition]) => toParameterSpec(name, definition));
 }
 
-function toCommandSpec(Cmd: typeof Command): CommandSpec {
+export function toCommandSpec(Cmd: typeof Command): CommandSpec {
 	// Legacy signature commands only materialize their schema on first run, so completion has to ask
 	// for it — otherwise every `{--force|f}` style flag is invisible to the shell.
 	if ('ensureSchema' in Cmd && typeof Cmd.ensureSchema === 'function') {
@@ -75,6 +77,7 @@ function toCommandSpec(Cmd: typeof Command): CommandSpec {
 		...(Cmd.description ? { description: Cmd.description } : {}),
 		aliases: [...Cmd.aliases],
 		hidden: Cmd.hidden,
+		...(Cmd.group ? { group: Cmd.group } : {}),
 		flags: toParameterSpecs(flags),
 		args: toParameterSpecs(Cmd.args),
 	};
@@ -84,8 +87,9 @@ function toCommandSpec(Cmd: typeof Command): CommandSpec {
  * Snapshots every registered command into the plain form {@link completeArgv} consumes.
  *
  * Hidden commands are included: the snapshot is the whole truth, and hiding is applied when
- * candidates are produced.
+ * candidates are produced. Lazily discovered commands are served from their manifest specs
+ * without importing anything.
  */
 export function commandSpecs(registry: CommandRegistry): CommandSpec[] {
-	return registry.getCommands().map(toCommandSpec);
+	return registry.getCommandSpecs();
 }

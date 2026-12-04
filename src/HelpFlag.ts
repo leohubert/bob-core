@@ -1,7 +1,6 @@
-import chalk from 'chalk';
-
 import { formatAlias, normalizeAliases } from '@/src/flags/helpers.js';
 import { Flags } from '@/src/flags/index.js';
+import { green, white, yellow } from '@/src/lib/ansi.js';
 import { generateSpace } from '@/src/lib/string.js';
 import { FlagDefinition, FlagOpts } from '@/src/lib/types.js';
 import { isOptionFlag } from '@/src/shared/flagsUtils.js';
@@ -38,15 +37,15 @@ export const HelpCommandFlag = Flags.boolean({
 
 		const requiredArguments = availableArguments.filter(([, signature]) => signature.required);
 
-		console.log(chalk.yellow('Description:'));
+		console.log(yellow('Description:'));
 		console.log(`  ${cmd.description}\n`);
 
 		if (cmd.aliases.length > 0) {
-			console.log(chalk.yellow('Aliases:'));
+			console.log(yellow('Aliases:'));
 			console.log(`  ${cmd.aliases.join(', ')}\n`);
 		}
 
-		console.log(chalk.yellow('Usage:'));
+		console.log(yellow('Usage:'));
 		console.log(`  ${cmd.command} ${requiredArguments.length > 0 ? requiredArguments.map(([name]) => `<${name}>`).join(' ') : '\b'} [options]`);
 
 		const maxOptionLength: number = Math.max(...flagsWithAlias.map(opt => opt.flagWithAlias.length), 0);
@@ -54,22 +53,22 @@ export const HelpCommandFlag = Flags.boolean({
 		const maxLength = maxArgumentLength > maxOptionLength ? maxArgumentLength : maxOptionLength;
 
 		if (availableArguments.length > 0) {
-			console.log(`\n${chalk.yellow('Arguments')}:`);
+			console.log(`\n${yellow('Arguments')}:`);
 
 			for (const [name, definition] of availableArguments) {
 				const spaces = generateSpace(maxLength - name.length);
 
-				let message = `  ${chalk.green(name)} ${spaces} ${definition.description ?? '\b'}`;
+				let message = `  ${green(name)} ${spaces} ${definition.description ?? '\b'}`;
 
 				if (definition.default !== undefined && !definition.required) {
 					const defaultValue =
 						typeof definition.default === 'function' ? '[function]' : definition.multiple ? JSON.stringify(definition.default) : definition.default;
 
-					message += ` ${chalk.yellow(`[default: ${defaultValue}]`)}`;
+					message += ` ${yellow(`[default: ${defaultValue}]`)}`;
 				}
 
 				if (definition.multiple) {
-					message += ` ${chalk.white('(multiple)')}`;
+					message += ` ${white('(multiple)')}`;
 				}
 
 				console.log(message);
@@ -77,20 +76,20 @@ export const HelpCommandFlag = Flags.boolean({
 		}
 
 		if (availableFlags.length > 0) {
-			console.log(`\n${chalk.yellow('Options')}:`);
+			console.log(`\n${yellow('Options')}:`);
 
 			for (const definition of flagsWithAlias) {
 				const spaces = generateSpace(maxLength - definition.flagWithAlias.length);
 
-				let message = `  ${chalk.green(definition.flagWithAlias)} ${spaces} ${definition.description ?? '\b'}`;
+				let message = `  ${green(definition.flagWithAlias)} ${spaces} ${definition.description ?? '\b'}`;
 
 				if (definition.type) {
-					message += ` ${chalk.white(`(${getTypeDisplay(definition)})`)}`;
+					message += ` ${white(`(${getTypeDisplay(definition)})`)}`;
 				}
 
 				if (definition.default !== undefined && !definition.required) {
 					const defaultValue = typeof definition.default === 'function' ? '(function)' : definition.default;
-					message += ` ${chalk.yellow(`[default: ${defaultValue}]`)}`;
+					message += ` ${yellow(`[default: ${defaultValue}]`)}`;
 				}
 
 				console.log(message);
@@ -99,7 +98,7 @@ export const HelpCommandFlag = Flags.boolean({
 
 		const examples = cmd.examples ?? [];
 		if (examples.length > 0) {
-			console.log(`\n${chalk.yellow('Examples')}:`);
+			console.log(`\n${yellow('Examples')}:`);
 			let binaryName = process.argv[0].split('/').pop();
 			if (binaryName === 'node') {
 				binaryName += ' ' + process.argv[1].split('/').pop();
@@ -110,7 +109,7 @@ export const HelpCommandFlag = Flags.boolean({
 					console.log('');
 				}
 				console.log(`  ${example.description}\n`);
-				console.log(`    ${chalk.green(`${binaryName} ${example.command}`)}`);
+				console.log(`    ${green(`${binaryName} ${example.command}`)}`);
 			}
 		}
 

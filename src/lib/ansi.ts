@@ -7,15 +7,20 @@
  * disables, per no-color.org), then whether stdout is a TTY.
  */
 function colorEnabled(): boolean {
-	const env = globalThis.process?.env ?? {};
-	if (env.FORCE_COLOR !== undefined) {
-		return env.FORCE_COLOR !== '0' && env.FORCE_COLOR !== 'false' && env.FORCE_COLOR !== '';
-	}
-	if (env.NO_COLOR !== undefined && env.NO_COLOR !== '') {
+	try {
+		const env = globalThis.process?.env ?? {};
+		if (env.FORCE_COLOR !== undefined) {
+			return env.FORCE_COLOR !== '0' && env.FORCE_COLOR !== 'false' && env.FORCE_COLOR !== '';
+		}
+		if (env.NO_COLOR !== undefined && env.NO_COLOR !== '') {
+			return false;
+		}
+
+		return globalThis.process?.stdout?.isTTY === true;
+	} catch {
+		// A runtime that gates env access (Deno without --allow-env) gets plain text.
 		return false;
 	}
-
-	return globalThis.process?.stdout?.isTTY === true;
 }
 
 const style =

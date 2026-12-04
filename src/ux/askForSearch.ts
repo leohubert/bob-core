@@ -1,5 +1,3 @@
-import { search } from '@inquirer/prompts';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 import type { SelectOption } from '@/src/ux/types.js';
 
@@ -11,6 +9,7 @@ export type AskForSearchOptions<V> = {
 };
 
 export async function askForSearch<V = string>(message: string, source: SearchSource<V>, opts?: AskForSearchOptions<V>): Promise<V | null> {
+	const { search } = await import('@inquirer/prompts');
 	return withCancelHandling(
 		() =>
 			search<V>({

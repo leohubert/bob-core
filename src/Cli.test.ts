@@ -1,12 +1,8 @@
 import { faker } from '@faker-js/faker';
-import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Cli, CliOptions } from '@/src/Cli.js';
 import { Command } from '@/src/Command.js';
-import { Args } from '@/src/args/index.js';
 import { writesMachineOutput } from '@/src/completion/types.js';
 import { TestLogger, newTestLogger } from '@/src/fixtures.test.js';
 import { Flags } from '@/src/flags/index.js';
@@ -171,8 +167,8 @@ describe('Cli', () => {
 		it('should return error code for unknown command', async () => {
 			const result = await cli.runCommand('unknown-cmd');
 
-			expect(result).toBe(-1);
-			expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('not found'));
+			expect(result).toBe(1);
+			expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('not found'));
 		});
 
 		it('should handle errors through exception handler', async () => {
@@ -214,6 +210,11 @@ describe('Cli', () => {
 			return logger.log.mock.calls.map(call => call.join(' ')).join('\n');
 		}
 
+		/** The error stream — the half a `> file` redirect does not capture. */
+		function errored(): string {
+			return logger.error.mock.calls.map(call => call.join(' ')).join('\n');
+		}
+
 		it('resolves `completion <shell>` by name and prints a script for the real binary name', async () => {
 			cli = new Cli({ ...cliOptions, binName: 'mycli' });
 
@@ -228,8 +229,11 @@ describe('Cli', () => {
 			// option set is the single source of truth for what we claim to support.
 			const code = await cli.runCommand('completion', 'zsh');
 
-			expect(code).toBe(-1);
-			expect(printed()).toContain('must be one of: "fish"');
+			expect(code).toBe(1);
+			expect(errored()).toContain('must be one of: "fish"');
+			// On stderr, never stdout: the documented usage is `mycli completion fish > ~/…/mycli.fish`,
+			// so an error printed to stdout is written *into* the completion script the shell sources.
+			expect(printed()).toBe('');
 		});
 
 		it('infers the shell from $SHELL, so a bare `completion` can be redirected straight into a file', async () => {
@@ -249,7 +253,7 @@ describe('Cli', () => {
 
 			const code = await cli.runCommand('completion');
 
-			expect(code).toBe(-1);
+			expect(code).toBe(1);
 			expect(printed()).not.toContain('complete -c');
 		});
 
@@ -259,7 +263,7 @@ describe('Cli', () => {
 			await cli.runCommand('completion', 'fish');
 
 			expect(logger.log).toHaveBeenCalledOnce();
-			expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('~/.config/fish/completions/mycli.fish'));
+			expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('/.config/fish/completions/mycli.fish'));
 		});
 
 		it('answers `__complete` with the registered commands', async () => {
@@ -343,7 +347,7 @@ describe('Cli', () => {
 			expect(logger.log.mock.calls.flat().join('\n')).toContain('deploy');
 		});
 
-		it('loads commands for __complete when it has no cache to answer from', async () => {
+		it('loads commands for __complete when the source is not manifest-backed', async () => {
 			const resolver = await deferOneCommand(cli, 'deploy');
 
 			const code = await cli.runCommand('__complete', 'fish', '--current=dep', '--', 'mycli');
@@ -351,97 +355,6 @@ describe('Cli', () => {
 			expect(code).toBe(0);
 			expect(resolver).toHaveBeenCalledOnce();
 			expect(logger.log).toHaveBeenCalledWith(expect.stringContaining('deploy'));
-		});
-	});
-
-	describe('Completion cache', () => {
-		let cacheDir: string;
-		let cacheFile: string;
-
-		beforeEach(() => {
-			cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bob-completion-'));
-			cacheFile = path.join(cacheDir, 'specs.json');
-		});
-
-		afterEach(() => {
-			fs.rmSync(cacheDir, { recursive: true, force: true });
-		});
-
-		/** A CLI whose one command lives behind a deferred source, so imports stay observable. */
-		async function newCachedCli(version: string, name = 'deploy') {
-			const resolver = vi.fn().mockResolvedValue(makeCommand(name));
-			const cached = new Cli({ ...cliOptions, binName: 'mycli', completionCache: { file: cacheFile, version } });
-			cached.withCommandResolver(resolver);
-			(cached.commandRegistry as any).listCommandsFiles = async function* () {
-				yield `/fake/${name}.ts`;
-			};
-			await cached.withCommands('/fake');
-
-			return { cli: cached, resolver };
-		}
-
-		async function complete(target: Cli, current: string) {
-			return await target.runCommand('__complete', 'fish', `--current=${current}`, '--', 'mycli');
-		}
-
-		it('snapshots the specs on a miss and answers the next keypress without importing anything', async () => {
-			const first = await newCachedCli('v1');
-			await complete(first.cli, 'dep');
-
-			expect(first.resolver).toHaveBeenCalledOnce();
-			expect(fs.existsSync(cacheFile)).toBe(true);
-
-			// This is the whole point of Part A: a warm keypress touches no command module at all.
-			const second = await newCachedCli('v1');
-			const code = await complete(second.cli, 'dep');
-
-			expect(code).toBe(0);
-			expect(second.resolver).not.toHaveBeenCalled();
-			expect(logger.log).toHaveBeenLastCalledWith(expect.stringContaining('deploy'));
-		});
-
-		it('discards a snapshot from another build, so a rebuild refreshes completion for free', async () => {
-			await complete((await newCachedCli('v1')).cli, 'dep');
-
-			const rebuilt = await newCachedCli('v2', 'redeploy');
-			await complete(rebuilt.cli, 'red');
-
-			expect(rebuilt.resolver).toHaveBeenCalledOnce();
-			expect(logger.log).toHaveBeenLastCalledWith(expect.stringContaining('redeploy'));
-		});
-
-		it('still resolves a dynamic slot on a cache hit, which needs the real command class', async () => {
-			// The static path is served from disk, so nothing else would ever hydrate the registry —
-			// a wrong laziness call here degrades completion to static-only without failing anything.
-			const source = vi.fn().mockResolvedValue([{ name: 'Alpha', value: 'alpha' }]);
-			const Search = class extends Command {
-				static command = 'ship';
-				static args = { target: Args.search({ source }) } satisfies ArgsSchema;
-				async handle() {
-					return 0;
-				}
-			};
-
-			const build = async () => {
-				const resolver = vi.fn().mockResolvedValue(Search);
-				const target = new Cli({ ...cliOptions, binName: 'mycli', completionCache: { file: cacheFile, version: 'v1' } });
-				target.withCommandResolver(resolver);
-				(target.commandRegistry as any).listCommandsFiles = async function* () {
-					yield '/fake/ship.ts';
-				};
-				await target.withCommands('/fake');
-
-				return { cli: target, resolver };
-			};
-
-			await complete((await build()).cli, 'ship');
-
-			const warm = await build();
-			await warm.cli.runCommand('__complete', 'fish', '--current=', '--', 'mycli', 'ship');
-
-			expect(source).toHaveBeenCalled();
-			expect(warm.resolver).toHaveBeenCalledOnce();
-			expect(logger.log).toHaveBeenLastCalledWith(expect.stringContaining('alpha'));
 		});
 	});
 
@@ -458,7 +371,7 @@ describe('Cli', () => {
 		it('treats completion as an unknown command', async () => {
 			const code = await cli.runCommand('completion', 'fish');
 
-			expect(code).toBe(-1);
+			expect(code).toBe(1);
 			expect(logger.log.mock.calls.flat().join('\n')).not.toContain('complete -c');
 		});
 

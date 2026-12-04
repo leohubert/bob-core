@@ -1,5 +1,6 @@
 export * from './Cli.js';
 export * from './Command.js';
+export * from './CommandManifest.js';
 export * from './CommandParser.js';
 export * from './CommandRegistry.js';
 export * from './CommandSignatureParser.js';
@@ -7,7 +8,6 @@ export * from './CommandWithSignature.js';
 export * from './ExceptionHandler.js';
 export * from './Logger.js';
 export * from './StringSimilarity.js';
-export * from './completion/cache.js';
 export * from './completion/complete.js';
 export * from './completion/fish.js';
 export * from './completion/resolve.js';

@@ -1,24 +1,21 @@
 {
   "name": "bob-core",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "description": "BOB Core",
   "type": "module",
-  "main": "./dist/cjs/index.js",
-  "module": "./dist/esm/index.js",
-  "types": "./dist/esm/index.d.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20.19"
+  },
   "files": [
     "dist"
   ],
   "exports": {
     ".": {
-      "import": {
-        "types": "./dist/esm/index.d.ts",
-        "default": "./dist/esm/index.js"
-      },
-      "require": {
-        "types": "./dist/cjs/index.d.ts",
-        "default": "./dist/cjs/index.js"
-      }
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     }
   },
   "scripts": {
@@ -53,9 +50,7 @@
     "vitest": "^4.1.0"
   },
   "dependencies": {
-    "@inquirer/core": "^11.1.8",
     "@inquirer/prompts": "^8.4.1",
-    "chalk": "^5.6.2",
     "inquirer-file-selector": "^1.0.1",
     "minimist": "^1.2.8"
   }

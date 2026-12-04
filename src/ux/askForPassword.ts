@@ -1,5 +1,3 @@
-import { password } from '@inquirer/prompts';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 
 export type AskForPasswordOptions = {
@@ -8,6 +6,7 @@ export type AskForPasswordOptions = {
 };
 
 export async function askForPassword(message: string, opts?: AskForPasswordOptions): Promise<string | null> {
+	const { password } = await import('@inquirer/prompts');
 	return withCancelHandling(
 		() =>
 			password({

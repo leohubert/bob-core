@@ -1,15 +1,14 @@
-import chalk from 'chalk';
-
+import { bold, gray, green, yellow } from '@/src/lib/ansi.js';
 import type { FlagDefinition } from '@/src/lib/types.js';
 
 export function formatPromptMessage(name: string, definition: FlagDefinition): string {
 	const isMultiple = definition.multiple === true;
 
-	let promptText = definition.required ? `${chalk.yellow.bold(name)} is required` : `Enter ${chalk.yellow.bold(name)}`;
+	let promptText = definition.required ? `${bold(yellow(name))} is required` : `Enter ${bold(yellow(name))}`;
 	if (definition.description) {
-		promptText += `: ${chalk.gray(`(${definition.description})`)}`;
+		promptText += `: ${gray(`(${definition.description})`)}`;
 	}
-	promptText += ` ${chalk.green(`(${definition.type}${isMultiple ? '[]' : ''})`)}\n`;
+	promptText += ` ${green(`(${definition.type}${isMultiple ? '[]' : ''})`)}\n`;
 
 	return promptText;
 }

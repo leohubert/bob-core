@@ -1,5 +1,3 @@
-import { rawlist } from '@inquirer/prompts';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 
 export type AskForRawListOptions = {
@@ -11,6 +9,7 @@ export async function askForRawList<V = string>(
 	choices: Array<{ key?: string; name?: string; value: V }>,
 	opts?: AskForRawListOptions,
 ): Promise<V | null> {
+	const { rawlist } = await import('@inquirer/prompts');
 	return withCancelHandling(
 		() =>
 			rawlist<V>({

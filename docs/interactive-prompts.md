@@ -21,7 +21,9 @@ export default class SetupCommand extends Command {
 }
 ```
 
-> All prompt methods return `Promise<T | null>`. They resolve to `null` when the user cancels (Ctrl+C). Always check.
+> Ctrl+C throws `PromptCancelledError`; you do not need to handle it. Prompts still type as
+> `Promise<T | null>` and resolve to `null` when stdin cannot answer at all — see
+> [Handling cancellation](#handling-cancellation).
 
 ## Standalone usage
 
@@ -217,15 +219,26 @@ l.stop();
 
 ## Handling cancellation
 
-All `ask*` prompts return `null` when the user cancels (Ctrl+C / Esc). Always handle it:
+**Ctrl+C throws `PromptCancelledError`.** Write nothing: it is a `BobError`, so the exception handler
+prints it and the command exits non-zero. This is deliberately not a return value — as one, Ctrl+C
+was indistinguishable from answering "no", and every `if (!value) return` treated it as a decline and
+carried on to finish the command.
+
+```typescript
+const name = await this.ux.askForInput('Your name:'); // Ctrl+C never returns here
+```
+
+**`null` means stdin had no answer to give** — `< /dev/null`, a closed descriptor, or a producer that
+ends without writing. Prompts always settle; they never hang waiting on a stream that has finished.
+Handle `null` where the value is optional:
 
 ```typescript
 const name = await this.ux.askForInput('Your name:');
-if (name === null) {
-  this.logger.warn('Cancelled');
-  return 1;
-}
+if (name === null) return 1; // non-interactive run
 ```
+
+For a required flag or argument the framework already does this for you, raising
+`MissingRequiredFlagValue` / `MissingRequiredArgumentValue` rather than a bare "cancelled".
 
 For lower-level control, the `withCancelHandling` helper is exported for wrapping prompt promises.
 

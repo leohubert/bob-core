@@ -1,6 +1,5 @@
-import chalk from 'chalk';
-
 import type { LoggerContract } from '@/src/contracts/index.js';
+import { bold, dim, red, yellow } from '@/src/lib/ansi.js';
 
 export type ErrorDetail = [label: string, value: string];
 
@@ -11,7 +10,7 @@ export type RenderErrorOptions = {
 };
 
 export function quote(name: string): string {
-	return chalk.bold.yellow(`'${name}'`);
+	return bold(yellow(`'${name}'`));
 }
 
 // eslint-disable-next-line no-control-regex
@@ -21,18 +20,23 @@ function visibleWidth(s: string): number {
 	return s.replace(ANSI_RE, '').length;
 }
 
+/**
+ * Renders to `logger.error` — stderr — never `log`. A CLI's own output is routinely redirected
+ * (`mycli completion fish > ~/.config/fish/completions/mycli.fish`), and an error on stdout ends up
+ * inside that file instead of in front of the user.
+ */
 export function renderError(logger: LoggerContract, opts: RenderErrorOptions): void {
 	const { title, details, hint } = opts;
 	const hasGutter = (details && details.length > 0) || hint != undefined;
 
-	const bar = chalk.dim('│');
-	const corner = chalk.dim('└─');
+	const bar = dim('│');
+	const corner = dim('└─');
 
-	logger.log('');
-	logger.log(`  ${chalk.red('error:')} ${title}`);
+	logger.error('');
+	logger.error(`  ${red('error:')} ${title}`);
 
 	if (hasGutter) {
-		logger.log(`   ${bar}`);
+		logger.error(`   ${bar}`);
 
 		if (details && details.length > 0) {
 			const widths = details.map(([l]) => visibleWidth(l));
@@ -40,17 +44,17 @@ export function renderError(logger: LoggerContract, opts: RenderErrorOptions): v
 			for (let i = 0; i < details.length; i++) {
 				const [label, value] = details[i];
 				const pad = ' '.repeat(maxLabel - widths[i]);
-				logger.log(`   ${bar}  ${label}${pad}  ${value}`);
+				logger.error(`   ${bar}  ${label}${pad}  ${value}`);
 			}
 		}
 
 		if (hint != undefined) {
-			logger.log(`   ${bar}`);
-			logger.log(`   ${corner} try: ${hint}`);
+			logger.error(`   ${bar}`);
+			logger.error(`   ${corner} try: ${hint}`);
 		} else {
-			logger.log(`   ${bar}`);
+			logger.error(`   ${bar}`);
 		}
 	}
 
-	logger.log('');
+	logger.error('');
 }

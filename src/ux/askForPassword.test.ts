@@ -1,7 +1,8 @@
-import { ExitPromptError } from '@inquirer/core';
 import { password } from '@inquirer/prompts';
 import { describe, expect, it, vi } from 'vitest';
 
+import { PromptCancelledError } from '@/src/errors/PromptCancelledError.js';
+import { newExitPromptError } from '@/src/fixtures.test.js';
 import { askForPassword } from '@/src/ux/askForPassword.js';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -30,11 +31,9 @@ describe('askForPassword', () => {
 		expect(password).toHaveBeenCalledWith(expect.objectContaining({ mask: '*' }));
 	});
 
-	it('should return null on cancel', async () => {
-		vi.mocked(password).mockRejectedValue(new ExitPromptError('cancelled'));
+	it("propagates a cancel rather than answering on the user's behalf", async () => {
+		vi.mocked(password).mockRejectedValue(newExitPromptError());
 
-		const result = await askForPassword('Enter');
-
-		expect(result).toBeNull();
+		await expect(askForPassword('Enter')).rejects.toBeInstanceOf(PromptCancelledError);
 	});
 });

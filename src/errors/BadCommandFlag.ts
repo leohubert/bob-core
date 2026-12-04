@@ -1,8 +1,7 @@
-import chalk from 'chalk';
-
 import type { LoggerContract } from '@/src/contracts/index.js';
 import { BobError } from '@/src/errors/BobError.js';
 import { ErrorDetail, quote, renderError } from '@/src/errors/renderError.js';
+import { dim, green, yellow } from '@/src/lib/ansi.js';
 import { FlagDefinition } from '@/src/lib/types.js';
 
 export type BadFlagParams = {
@@ -30,9 +29,9 @@ export class BadCommandFlag extends BobError {
 
 	pretty(logger: LoggerContract): void {
 		const details: ErrorDetail[] = [];
-		if (this.param.value != undefined) details.push([chalk.dim('value'), chalk.yellow(`"${this.param.value}"`)]);
-		if (this.param.reason != undefined) details.push([chalk.dim('reason'), this.param.reason]);
-		if (this.flagDefinition?.help != undefined) details.push([chalk.dim('help'), chalk.green(this.flagDefinition.help)]);
+		if (this.param.value != undefined) details.push([dim('value'), yellow(`"${this.param.value}"`)]);
+		if (this.param.reason != undefined) details.push([dim('reason'), this.param.reason]);
+		if (this.flagDefinition?.help != undefined) details.push([dim('help'), green(this.flagDefinition.help)]);
 
 		renderError(logger, {
 			title: `flag ${quote(this.param.flag)} is invalid`,

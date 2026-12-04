@@ -1,3 +1,6 @@
+import os from 'node:os';
+import path from 'node:path';
+
 import { COMPLETE_COMMAND, CURRENT_TOKEN_FLAG, CompletionCandidate } from '@/src/completion/types.js';
 
 export type FishScriptOptions = {
@@ -5,9 +8,14 @@ export type FishScriptOptions = {
 	binName: string;
 };
 
-/** Where fish auto-loads a user's completion script for `binName`. */
+/**
+ * Where fish auto-loads a user's completion script for `binName`.
+ *
+ * Absolute rather than `~`-prefixed: callers write to this path, and a literal tilde would have them
+ * create a directory named `~` in the working directory.
+ */
 export function fishCompletionPath(binName: string): string {
-	return `~/.config/fish/completions/${binName}.fish`;
+	return path.join(os.homedir(), '.config', 'fish', 'completions', `${binName}.fish`);
 }
 
 /** fish function names allow far less than a binary name does. */

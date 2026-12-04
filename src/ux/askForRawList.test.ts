@@ -1,7 +1,8 @@
-import { ExitPromptError } from '@inquirer/core';
 import { rawlist } from '@inquirer/prompts';
 import { describe, expect, it, vi } from 'vitest';
 
+import { PromptCancelledError } from '@/src/errors/PromptCancelledError.js';
+import { newExitPromptError } from '@/src/fixtures.test.js';
 import { askForRawList } from '@/src/ux/askForRawList.js';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -26,11 +27,9 @@ describe('askForRawList', () => {
 		expect(result).toBe('val1');
 	});
 
-	it('should return null on cancel', async () => {
-		vi.mocked(rawlist).mockRejectedValue(new ExitPromptError('cancelled'));
+	it("propagates a cancel rather than answering on the user's behalf", async () => {
+		vi.mocked(rawlist).mockRejectedValue(newExitPromptError());
 
-		const result = await askForRawList('Choose', [{ value: 'a' }]);
-
-		expect(result).toBeNull();
+		await expect(askForRawList('Choose', [{ value: 'a' }])).rejects.toBeInstanceOf(PromptCancelledError);
 	});
 });

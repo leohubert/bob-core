@@ -37,11 +37,15 @@ describe('ExceptionHandler', () => {
 			expect(prettySpy).toHaveBeenCalledWith(mockLogger);
 		});
 
-		it('should return -1 for BobError', () => {
+		it('returns an exit code the OS can represent, so a handled error is not reported as 255', () => {
 			const error = new TestBobError('test error');
 			const result = handler.handle(error);
 
-			expect(result).toBe(-1);
+			// `process.exit` truncates to the low 8 bits, so a negative code surfaces as 255 — which
+			// reads as a crash or a signal rather than the ordinary, already-rendered failure this is.
+			expect(result).toBeGreaterThan(0);
+			expect(result).toBeLessThan(256);
+			expect(result).toBe(1);
 		});
 
 		it('should execute pretty() method', () => {
@@ -99,7 +103,7 @@ describe('ExceptionHandler', () => {
 			const regularError = new Error('regular error');
 
 			expect(() => handler.handle(regularError)).toThrow();
-			expect(handler.handle(bobError)).toBe(-1);
+			expect(handler.handle(bobError)).toBe(1);
 		});
 	});
 });

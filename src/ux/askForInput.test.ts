@@ -1,7 +1,8 @@
-import { ExitPromptError } from '@inquirer/core';
 import { input } from '@inquirer/prompts';
 import { describe, expect, it, vi } from 'vitest';
 
+import { PromptCancelledError } from '@/src/errors/PromptCancelledError.js';
+import { newExitPromptError } from '@/src/fixtures.test.js';
 import { askForInput } from '@/src/ux/askForInput.js';
 
 vi.mock('@inquirer/prompts', () => ({
@@ -39,11 +40,9 @@ describe('askForInput', () => {
 		);
 	});
 
-	it('should return null on cancel', async () => {
-		vi.mocked(input).mockRejectedValue(new ExitPromptError('cancelled'));
+	it("propagates a cancel rather than answering on the user's behalf", async () => {
+		vi.mocked(input).mockRejectedValue(newExitPromptError());
 
-		const result = await askForInput('Enter');
-
-		expect(result).toBeNull();
+		await expect(askForInput('Enter')).rejects.toBeInstanceOf(PromptCancelledError);
 	});
 });

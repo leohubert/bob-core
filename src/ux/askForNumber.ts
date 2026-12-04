@@ -1,5 +1,3 @@
-import { number as numberPrompt } from '@inquirer/prompts';
-
 import { withCancelHandling } from '@/src/ux/helpers.js';
 
 export type AskForNumberOptions = {
@@ -12,6 +10,7 @@ export type AskForNumberOptions = {
 };
 
 export async function askForNumber(message: string, opts?: AskForNumberOptions): Promise<number | null> {
+	const { number: numberPrompt } = await import('@inquirer/prompts');
 	return withCancelHandling(async () => {
 		const result = await numberPrompt({
 			message,
