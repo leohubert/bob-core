@@ -13,7 +13,7 @@ import { CustomOptions, FlagDefinition, InitFlagDefinition } from '@/src/lib/typ
 export function custom<T = string, C extends CustomOptions = CustomOptions, const D extends InitFlagDefinition<T, C> = InitFlagDefinition<T, C>>(
 	defaults: D = {} as D,
 ) {
-	return function <const O extends InitFlagDefinition<T, C> = InitFlagDefinition<T, C>>(overrides?: O): FlagDefinition<T, C> & D & O {
+	return function <const O extends InitFlagDefinition<T, C> = InitFlagDefinition<T, C>>(overrides?: O): FlagDefinition<T, C> & D & NoInfer<O> {
 		return {
 			type: 'custom',
 			default: defaults.multiple || overrides?.multiple ? [] : null,

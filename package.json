@@ -1,6 +1,6 @@
 {
   "name": "bob-core",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "BOB Core",
   "type": "module",
   "main": "./dist/cjs/index.js",
@@ -22,7 +22,7 @@
     }
   },
   "scripts": {
-    "start": "node -r @swc-node/register debug/main.ts",
+    "start": "tsx debug/main.ts",
     "build": "rm -rf ./dist && vite build",
     "typecheck": "tsc --noEmit",
     "prepack": "npm run build",
@@ -35,7 +35,6 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@faker-js/faker": "^10.3.0",
-    "@swc-node/register": "^1.11.1",
     "@trivago/prettier-plugin-sort-imports": "^6.0.3",
     "@types/minimist": "^1.2.5",
     "@types/node": "^22.20.7",
@@ -60,6 +59,6 @@
     "minimist": "^1.2.8"
   },
   "engines": {
-    "node": ">=22.19.0"
+    "node": ">=22.20.0"
   }
 }

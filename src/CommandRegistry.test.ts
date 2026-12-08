@@ -1,7 +1,10 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Command } from '@/src/Command.js';
-import { CommandRegistry } from '@/src/CommandRegistry.js';
+import { CommandRegistry, defaultExclude } from '@/src/CommandRegistry.js';
 import { Logger } from '@/src/Logger.js';
 import { withoutTerminal } from '@/src/fixtures.test.js';
 import { Flags } from '@/src/flags/index.js';
@@ -340,6 +343,79 @@ describe('CommandRegistry', () => {
 
 			expect(customResolver).toHaveBeenCalledExactlyOnceWith(tmpFile);
 			expect(registry.getAvailableCommands()).toContain('custom');
+		});
+
+		it('should skip test files sitting next to the commands', async () => {
+			const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bob-commands-'));
+			for (const name of ['deploy.ts', 'deploy.test.ts', 'deploy.spec.mjs', 'deploy.d.ts', 'README.md']) {
+				fs.writeFileSync(path.join(dir, name), '');
+			}
+			const customResolver = vi.fn().mockResolvedValue(null);
+			registry.withCommandResolver(customResolver);
+
+			try {
+				await registry.loadCommandsPath(dir);
+			} finally {
+				fs.rmSync(dir, { recursive: true, force: true });
+			}
+
+			const loaded = customResolver.mock.calls.map(([file]) => path.basename(file)).sort();
+			expect(loaded).toEqual(['deploy.d.ts', 'deploy.ts']);
+		});
+
+		it('should skip only the files matching a custom exclude', async () => {
+			const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bob-commands-'));
+			for (const name of ['deploy.ts', 'deploy.test.ts', 'deploy.fixture.ts']) {
+				fs.writeFileSync(path.join(dir, name), '');
+			}
+			const customResolver = vi.fn().mockResolvedValue(null);
+			registry.withCommandResolver(customResolver).withExclude(['**/*.fixture.ts']);
+
+			try {
+				await registry.loadCommandsPath(dir);
+			} finally {
+				fs.rmSync(dir, { recursive: true, force: true });
+			}
+
+			const loaded = customResolver.mock.calls.map(([file]) => path.basename(file)).sort();
+			expect(loaded).toEqual(['deploy.test.ts', 'deploy.ts']);
+		});
+
+		it('should keep the default exclude when a custom exclude spreads it', async () => {
+			const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bob-commands-'));
+			for (const name of ['deploy.ts', 'deploy.test.ts', 'deploy.fixture.ts']) {
+				fs.writeFileSync(path.join(dir, name), '');
+			}
+			const customResolver = vi.fn().mockResolvedValue(null);
+			registry.withCommandResolver(customResolver).withExclude([...defaultExclude, '**/*.fixture.ts']);
+
+			try {
+				await registry.loadCommandsPath(dir);
+			} finally {
+				fs.rmSync(dir, { recursive: true, force: true });
+			}
+
+			const loaded = customResolver.mock.calls.map(([file]) => path.basename(file));
+			expect(loaded).toEqual(['deploy.ts']);
+		});
+
+		it('should match exclude globs against paths relative to the commands path, at any depth', async () => {
+			const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bob-commands-'));
+			for (const name of ['db/migrate.ts', 'db/migrate.test.ts', 'db/__fixtures__/seed.ts', '__fixtures__/user.ts']) {
+				fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+				fs.writeFileSync(path.join(dir, name), '');
+			}
+			const customResolver = vi.fn().mockResolvedValue(null);
+			registry.withCommandResolver(customResolver).withExclude([...defaultExclude, '**/__fixtures__/**']);
+
+			try {
+				await registry.loadCommandsPath(dir);
+			} finally {
+				fs.rmSync(dir, { recursive: true, force: true });
+			}
+
+			const loaded = customResolver.mock.calls.map(([file]) => path.relative(dir, file));
+			expect(loaded).toEqual([path.join('db', 'migrate.ts')]);
 		});
 
 		it('should wrap readdir errors with the offending path', async () => {

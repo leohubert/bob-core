@@ -72,6 +72,16 @@ const importer: FileImporter = async (filePath) => {
 const cli = new Cli().withFileImporter(importer);
 ```
 
+## Excluding files
+
+Files under a commands path that match an `exclude` glob are not loaded. Globs are matched against the file's path relative to the commands path, with Node's `path.matchesGlob`: `__fixtures__/**` only matches at the top level, `**/__fixtures__/**` at any depth. The default, `defaultExclude`, skips `*.test.*` and `*.spec.*` files. `withExclude` replaces it: spread `defaultExclude` to keep it.
+
+```typescript
+import { Cli, defaultExclude } from 'bob-core';
+
+const cli = new Cli().withExclude([...defaultExclude, '**/__fixtures__/**']);
+```
+
 ## Command groups
 
 Commands sharing a `static group` are listed together in help output. Use `:` in `static command` for namespacing.

@@ -69,10 +69,12 @@ export abstract class Command<C extends ContextDefinition = ContextDefinition> {
 	protected parser!: CommandParser<FlagsSchema, ArgsSchema>;
 
 	/**
-	 * Optional pre-handler hook. Returning a non-zero number short-circuits
-	 * execution and is propagated as the command's exit code.
+	 * Optional pre-handler hook. Receives the same context and parsed flags/args
+	 * as `handle`, so a base class can set itself up from shared `baseFlags`.
+	 * Returning a non-zero number short-circuits execution and is propagated
+	 * as the command's exit code.
 	 */
-	protected preHandle?(): Promise<void | number>;
+	protected preHandle?(ctx: C, parsed: Parsed<any>): Promise<void | number>;
 
 	/**
 	 * Main entry point. Receives the typed context and the parsed flags/args.
@@ -173,7 +175,7 @@ export abstract class Command<C extends ContextDefinition = ContextDefinition> {
 		}
 
 		if (this.preHandle) {
-			const preHandleResult = await this.preHandle();
+			const preHandleResult = await this.preHandle(this.ctx, handlerInput);
 			if (preHandleResult && preHandleResult !== 0) {
 				return preHandleResult;
 			}

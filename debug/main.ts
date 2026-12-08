@@ -26,6 +26,9 @@ class TestInstanceCommand extends Command {
 }
 
 async function main() {
+	// Vite injects this at build time; running from source needs it set by hand.
+	(globalThis as any).__BOB_CORE_VERSION__ = 'dev';
+
 	const ctx: CommandContext = {
 		logger: {
 			verbose: false,

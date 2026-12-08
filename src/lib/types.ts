@@ -104,8 +104,16 @@ export type ArgsSchema = FlagsSchema;
 export type InferFlags<T> = T extends { flags: infer O extends FlagsSchema } ? O : FlagsSchema;
 export type InferArgs<T> = T extends { args: infer A extends ArgsSchema } ? A : ArgsSchema;
 
+/** Drops the `[key: string]` index signature a `FlagsSchema` annotation adds, keeping the named flags. */
+type NamedFlags<S> = { [K in keyof S as string extends K ? never : K]: S[K] };
+
+/** `baseFlags` merged under `flags`, as `Command.run` merges them: a command's own flag wins. */
+type MergedFlags<T> = T extends { baseFlags: infer B extends FlagsSchema }
+	? Omit<NamedFlags<B>, keyof NamedFlags<InferFlags<T>>> & InferFlags<T>
+	: InferFlags<T>;
+
 /** `{ flags, args }` pair for a given Command class — the second handler argument. */
 export type Parsed<T> = {
-	flags: FlagsObject<InferFlags<T>>;
+	flags: FlagsObject<MergedFlags<T>>;
 	args: FlagsObject<InferArgs<T>>;
 };

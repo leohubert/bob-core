@@ -1,5 +1,5 @@
 import { faker } from '@faker-js/faker';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { Command, CommandRunOption } from '@/src/Command.js';
 import { Args } from '@/src/args/index.js';
@@ -339,6 +339,45 @@ describe('Command', () => {
 			expect(handlerFn).not.toHaveBeenCalled();
 		});
 
+		it('should pass the context and the parsed flags and args to preHandle', async () => {
+			let received: unknown[] = [];
+
+			class TestCmd extends Command {
+				static command = 'test';
+				static args = { target: Args.string() } satisfies ArgsSchema;
+				static flags = { force: Flags.boolean() } satisfies FlagsSchema;
+				async preHandle(...params: unknown[]) {
+					received = params;
+				}
+				async handle() {
+					return 0;
+				}
+			}
+
+			const ctx = { userId: '123' };
+			await new TestCmd().run({ ...commandRunOption, ctx, args: ['prod', '--force'] });
+
+			expect(received).toEqual([ctx, { flags: { force: true, help: false }, args: { target: 'prod' } }]);
+		});
+
+		it('should pass pre-parsed flags and args to preHandle', async () => {
+			let received: unknown[] = [];
+
+			class TestCmd extends Command {
+				static command = 'test';
+				async preHandle(...params: unknown[]) {
+					received = params;
+				}
+				async handle() {
+					return 0;
+				}
+			}
+
+			await new TestCmd().run({ ctx: commandRunOption.ctx, logger: commandRunOption.logger, flags: { force: true }, args: { target: 'prod' } });
+
+			expect(received).toEqual([commandRunOption.ctx, { flags: { force: true }, args: { target: 'prod' } }]);
+		});
+
 		it('should continue to handler if preHandle returns 0', async () => {
 			const handlerFn = vi.fn().mockResolvedValue(0);
 
@@ -568,6 +607,53 @@ describe('Command', () => {
 
 			const command = new TestCmd();
 			await command.run({ ...commandRunOption, ctx: { userId: '123' }, args: [] });
+		});
+
+		it('should type the named baseFlags of a base class, under its own flags', async () => {
+			let received: unknown = null;
+
+			abstract class BaseCmd extends Command {
+				static baseFlags = {
+					...Command.baseFlags,
+					region: Flags.option({ options: ['eu', 'us'] as const }),
+					count: Flags.string(),
+				} satisfies FlagsSchema;
+			}
+
+			class TestCmd extends BaseCmd {
+				static command = 'test';
+				static flags = { count: Flags.number({ default: 1 }) } satisfies FlagsSchema;
+				async handle(_ctx: any, { flags }: Parsed<typeof TestCmd>) {
+					received = flags;
+					return 0;
+				}
+			}
+
+			type Flags = Parsed<typeof TestCmd>['flags'];
+			expectTypeOf<Flags['region']>().toEqualTypeOf<'eu' | 'us' | null>();
+			// The command's own `count` wins over the base one, as it does at runtime.
+			expectTypeOf<Flags['count']>().toEqualTypeOf<number>();
+			// `help` comes from a `FlagsSchema`-annotated schema, so it is not named.
+			expectTypeOf<Flags>().not.toHaveProperty('help');
+
+			await new TestCmd().run({ ...commandRunOption, args: ['--region', 'eu', '--count', '3'] });
+			expect(received).toEqual({ help: false, region: 'eu', count: 3 });
+		});
+
+		it('should type the named baseFlags of a command without its own flags', () => {
+			abstract class BaseCmd extends Command {
+				static baseFlags = {
+					...Command.baseFlags,
+					region: Flags.option({ options: ['eu', 'us'] as const }),
+				} satisfies FlagsSchema;
+			}
+
+			class _TestCmd extends BaseCmd {
+				static command = 'test';
+				async handle() {}
+			}
+
+			expectTypeOf<Parsed<typeof _TestCmd>['flags']['region']>().toEqualTypeOf<'eu' | 'us' | null>();
 		});
 
 		it('should maintain type safety through static args', async () => {
