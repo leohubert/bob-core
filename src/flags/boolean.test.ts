@@ -42,6 +42,6 @@ describe('Flags.boolean()', () => {
 	it('should always be non-nullable (has default: false)', () => {
 		const _flag = Flags.boolean();
 		type Result = FlagReturnType<typeof _flag>;
-		expectTypeOf<Result>().toEqualTypeOf<boolean | null>();
+		expectTypeOf<Result>().toEqualTypeOf<boolean>();
 	});
 });

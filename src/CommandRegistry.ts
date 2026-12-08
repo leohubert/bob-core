@@ -18,6 +18,12 @@ const AUTO_SUGGEST_THRESHOLD = 0.75;
 const LIST_SUGGEST_THRESHOLD = 0.55;
 const NEAR_TIE_GAP = 0.05;
 
+/**
+ * Globs of the files `loadCommandsPath` skips by default: tests (`foo.test.ts`, `foo.spec.mjs`…),
+ * which may sit next to their command and throw when imported outside the test runner.
+ */
+export const defaultExclude: readonly string[] = ['**/*.{test,spec}.{ts,js,mjs,cjs,mts,cts}'];
+
 export type CommandRegistryOptions = {
 	logger?: Logger;
 	ux?: UX;
@@ -44,6 +50,8 @@ export class CommandRegistry {
 	getCommands(): Array<typeof Command> {
 		return Object.values(this.commands);
 	}
+
+	private exclude: readonly string[] = defaultExclude;
 
 	private importFile: FileImporter = async (filePath: string): Promise<unknown> => {
 		return (await import(filePath)).default;
@@ -73,6 +81,15 @@ export class CommandRegistry {
 
 	withFileImporter(importer: FileImporter) {
 		this.importFile = importer;
+		return this;
+	}
+
+	/**
+	 * Replaces {@link defaultExclude}: files whose path, relative to the commands path, matches a glob
+	 * are not loaded. Spread `defaultExclude` to keep it.
+	 */
+	withExclude(exclude: readonly string[]) {
+		this.exclude = exclude;
 		return this;
 	}
 
@@ -226,7 +243,7 @@ export class CommandRegistry {
 	 * from `readdir` are wrapped with the offending path so partial loads
 	 * surface a clear cause instead of a bare "ENOENT" / "EACCES".
 	 */
-	private async *listCommandsFiles(basePath: string): AsyncIterableIterator<string> {
+	private async *listCommandsFiles(basePath: string, rootPath: string = basePath): AsyncIterableIterator<string> {
 		let dirEntry: fs.Dirent[];
 		try {
 			dirEntry = await fs.promises.readdir(basePath, { withFileTypes: true });
@@ -236,9 +253,13 @@ export class CommandRegistry {
 		for (const dirent of dirEntry) {
 			const direntPath = path.resolve(basePath, dirent.name);
 			if (dirent.isDirectory()) {
-				yield* this.listCommandsFiles(path.resolve(basePath, dirent.name));
+				yield* this.listCommandsFiles(path.resolve(basePath, dirent.name), rootPath);
 			} else {
 				if (!direntPath.endsWith(`.ts`) && !direntPath.endsWith(`.js`) && !direntPath.endsWith(`.mjs`) && !direntPath.endsWith(`.cjs`)) {
+					continue;
+				}
+				const relativePath = path.relative(rootPath, direntPath);
+				if (this.exclude.some(glob => path.matchesGlob(relativePath, glob))) {
 					continue;
 				}
 				yield direntPath;

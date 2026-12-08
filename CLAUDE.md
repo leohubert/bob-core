@@ -36,8 +36,8 @@ Cli.runCommand → [commandNotFound] → CommandRegistry.resolveCommand → [bef
 | File | Role |
 |---|---|
 | `src/Cli.ts` | Entry point. Wires `CommandRegistry`, `ExceptionHandler`, and built-in `HelpCommand`. Generic `Cli<C>` for typed context. |
-| `src/Command.ts` | Abstract base class. Static metadata (`command`, `description`, `args`, `flags`, `examples`, `group`, `aliases`, `hidden`) plus runtime config (`disablePrompting`, `allowUnknownFlags`, `strictMode`, `disableDefaultOptions`). Instance access to `this.logger`, `this.ux`, `this.ctx`, `this.parser`. Abstract `handle(ctx, parsed)` + optional `preHandle()`. |
-| `src/CommandRegistry.ts` | Discovers/loads commands from filesystem paths or class refs. Fuzzy-matches unknown names. Pluggable via `withCommandResolver` / `withFileImporter`. |
+| `src/Command.ts` | Abstract base class. Static metadata (`command`, `description`, `args`, `flags`, `examples`, `group`, `aliases`, `hidden`) plus runtime config (`disablePrompting`, `allowUnknownFlags`, `strictMode`, `disableDefaultOptions`). Instance access to `this.logger`, `this.ux`, `this.ctx`, `this.parser`. Abstract `handle(ctx, parsed)` + optional `preHandle(ctx, parsed)`. |
+| `src/CommandRegistry.ts` | Discovers/loads commands from filesystem paths (skipping `*.test.*` / `*.spec.*` by default) or class refs. Fuzzy-matches unknown names. Pluggable via `withCommandResolver` / `withFileImporter` / `withExclude`. |
 | `src/CommandParser.ts` | Parses argv via minimist, validates against schemas, type-converts, prompts for missing required values. |
 | `src/CommandWithSignature.ts` | **Deprecated.** Legacy string-signature class (`"cmd {arg} {--opt}"`). Still exported for compat. New code uses `Command`. See `docs/legacy/README.md`. |
 | `src/CommandSignatureParser.ts` | Parses the legacy signature strings into flags/args schemas. |

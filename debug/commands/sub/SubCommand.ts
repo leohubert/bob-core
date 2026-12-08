@@ -1,6 +1,7 @@
-import { Command, CommandContext } from '../../command.js';
+import { CommandContext } from '../../command.js';
+import { CommandWithSignature } from '../../commandWithSignature.js';
 
-export default class SubCommand extends Command {
+export default class SubCommand extends CommandWithSignature {
 	static override signature = 'sub {name*?}';
 	static override description = 'sub command description';
 

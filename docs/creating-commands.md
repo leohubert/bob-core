@@ -70,7 +70,7 @@ export default class DeployCommand extends Command {
 
 ## `preHandle` hook
 
-Run validation or setup before `handle()`. Return a non-zero number to abort.
+Run validation or setup before `handle()`. It receives the same `ctx` and parsed `{ flags, args }` as `handle()`. Return a non-zero number to abort.
 
 ```typescript
 export default class ProtectedCommand extends Command<AppContext> {
@@ -131,6 +131,27 @@ export abstract class BaseCommand extends Command<AppContext> {
   };
 }
 ```
+
+`Parsed<typeof YourCommand>` types the named flags of `baseFlags` too, so `flags.verbose` is typed in `handle` and `preHandle`. A `: FlagsSchema` annotation erases those names: use `satisfies FlagsSchema` instead to keep them typed.
+
+A base class can set itself up from its `baseFlags` in `preHandle`, so subclasses only implement `handle`:
+
+```typescript
+export abstract class BaseCommand extends Command<AppContext> {
+  static override baseFlags = {
+    ...Command.baseFlags,
+    verbose: Flags.boolean({ description: 'Verbose output', alias: 'v' }),
+  } satisfies FlagsSchema;
+
+  protected verbose = false;
+
+  protected override async preHandle(ctx: AppContext, { flags }: Parsed<typeof BaseCommand>) {
+    this.verbose = flags.verbose ?? false;
+  }
+}
+```
+
+Command files are loaded from every `.ts`/`.js`/`.mjs`/`.cjs` file under the commands path, except `*.test.*` and `*.spec.*` files, so tests can sit next to their command. Change that with `withExclude` (see [Advanced](advanced.md#excluding-files)).
 
 ## Static configuration
 

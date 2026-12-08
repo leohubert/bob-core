@@ -72,6 +72,15 @@ export class Cli<C extends ContextDefinition = ContextDefinition> {
 	}
 
 	/**
+	 * Replaces {@link defaultExclude} (`*.test.*` / `*.spec.*`): files whose path, relative to the
+	 * commands path, matches a glob are not loaded.
+	 */
+	withExclude(exclude: readonly string[]) {
+		this.commandRegistry.withExclude(exclude);
+		return this;
+	}
+
+	/**
 	 * Registers a lifecycle hook: `beforeCommand`, `afterCommand`, `commandNotFound` or `finally`
 	 * (see {@link HookEvents}). Hooks of one event run in registration order.
 	 */

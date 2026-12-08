@@ -35,6 +35,7 @@ interface CliOptions<C> {
 withCommands(...commands: Array<typeof Command<C> | Command<C> | string>): Promise<void>
 withCommandResolver(resolver: CommandResolver): this
 withFileImporter(importer: FileImporter): this
+withExclude(exclude: readonly string[]): this
 withHook<E extends HookEvent>(event: E, hook: Hook<E, C>): this
 runCommand(command: string | typeof Command | Command | undefined, ...args: string[]): Promise<number>
 runHelpCommand(): Promise<number>
@@ -108,7 +109,7 @@ protected parser: CommandParser
 
 ```typescript
 protected abstract handle(ctx: C, parsed: Parsed<this>): Promise<number | void> | number | void
-protected preHandle?(): Promise<void | number>
+protected preHandle?(ctx: C, parsed: Parsed<any>): Promise<void | number>
 
 async run(opts: CommandRunOption<C>): Promise<number | void>
 
@@ -257,13 +258,16 @@ getAvailableCommands(): string[]
 getCommands(): Array<typeof Command>
 withCommandResolver(resolver: CommandResolver): this
 withFileImporter(importer: FileImporter): this
+withExclude(exclude: readonly string[]): this
 ```
 
-### `CommandResolver` and `FileImporter`
+### `CommandResolver`, `FileImporter` and `defaultExclude`
 
 ```typescript
 type CommandResolver = (filePath: string) => Promise<typeof Command | null>
 type FileImporter    = (filePath: string) => Promise<unknown>
+
+const defaultExclude: readonly string[]  // ['**/*.{test,spec}.{ts,js,mjs,cjs,mts,cts}']
 ```
 
 ---
@@ -305,7 +309,7 @@ type FlagsSchema  = { [key: string]: FlagDefinition };
 type ArgsSchema   = FlagsSchema;
 
 // Inference helpers
-type Parsed<T>            = { flags: FlagsObject<InferFlags<T>>; args: FlagsObject<InferArgs<T>> };
+type Parsed<T>            = { flags: FlagsObject<named baseFlags of T & InferFlags<T>>; args: FlagsObject<InferArgs<T>> };
 type FlagsObject<S>       = { [K in keyof S]: FlagReturnType<S[K]> };
 
 // Flag definition (after passing through a builder)
