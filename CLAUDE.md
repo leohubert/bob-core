@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project overview
 
-BOB (Bash Operation Buddy) Core is a TypeScript library for building CLI applications: declarative class-based command definitions, type-safe flag/argument parsing, interactive prompts, and auto-generated help. Currently at **v3.0.0-beta**.
+BOB (Bash Operation Buddy) Core is a TypeScript library for building CLI applications: declarative class-based command definitions, type-safe flag/argument parsing, interactive prompts, and auto-generated help.
 
 Public docs live in `docs/`. The README is the canonical short-form quick start; the docs in `docs/` are the long-form. Legacy `CommandWithSignature` material is quarantined in `docs/legacy/README.md`.
 
@@ -15,7 +15,7 @@ Public docs live in `docs/`. The README is the canonical short-form quick start;
 - `npx vitest run src/path/to/file.test.ts` — Run a single test file
 - `npm run typecheck` — TypeScript type checking (`tsc --noEmit`)
 - `npm run lint` / `npm run lint:fix` — ESLint with Prettier
-- `npm start` — Run debug script (`debug/main.ts`) via SWC
+- `npm start` — Run debug script (`debug/main.ts`) via `tsx`
 
 ## Architecture
 
@@ -145,6 +145,7 @@ class MyCommand extends Command<MyContext> {
 - `MissingRequiredArgumentValue`
 - `TooManyArguments`
 - `ValidationError`
+- `NonInteractivePromptError`
 
 `renderError.ts` formats them for terminal output. `ExceptionHandler` is the dispatch point — subclass `Cli` and override `newExceptionHandler` to customize.
 
